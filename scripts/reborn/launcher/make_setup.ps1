@@ -15,4 +15,4 @@ foreach ($d in "docs", "scripts") {
 }
 New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
 & "$PSScriptRoot\pack.ps1" -Setup -Payload $pay -Out $Out; Remove-Item -Recurse -Force $pay
-"{0}  {1}" -f (Get-FileHash $Out -Algorithm SHA256).Hash.ToLower(), (Split-Path $Out -Leaf) | Out-File -Encoding ascii "$Out.sha256.txt"; Get-Content "$Out.sha256.txt"
+$sum = "{0}  {1}" -f (Get-FileHash $Out -Algorithm SHA256).Hash.ToLower(), (Split-Path $Out -Leaf); [IO.File]::WriteAllText("$Out.sha256.txt", "$sum`n"); $sum
