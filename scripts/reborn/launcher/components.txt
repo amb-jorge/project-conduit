@@ -1,0 +1,49 @@
+# Components from their makers' own pages. Made by make_components.py; read by src\Parts.cs and by ..\components.ps1.
+# part|id|name|version|for (nvidia, amd, intel, all)|page|licence page[|parts it needs]
+# file|id|in the engine's folder (- = only to compile)|in reborn\ (- = only to play)|bytes|sha256|address
+# zip|id|bytes|sha256|address
+# item|id|in the engine's folder|in reborn\|bytes|sha256|path inside the zip
+part|dlss|NVIDIA DLSS|310.9.16|nvidia|https://github.com/NVIDIA/DLSS|https://github.com/NVIDIA/DLSS/blob/v310.9.16/LICENSE.txt
+file|dlss|nvngx_dlss.dll|dlss-sdk\lib\Windows_x86_64\rel\nvngx_dlss.dll|58956912|d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll
+file|dlss|DLSS-LICENSE.txt|dlss-sdk\LICENSE.txt|26620|d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/LICENSE.txt
+file|dlss|-|dlss-sdk\lib\Windows_x86_64\x64\nvsdk_ngx_d.lib|4090658|bc43df9ec032004fde681d3e3afd01cde239e03a0125b822e88674c84287f99c|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib
+file|dlss|-|dlss-sdk\include\nvsdk_ngx.h|40289|dc38e7467cf415379c9d12ae1b6e4a494c453ed92720fb53e92aecb523e7b848|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_defs.h|44313|ea23f33497cd274860d1c25a97644fce807dcb0037c594547203343103fad03e|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_defs.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_helpers_d3d.h|31976|ec75224f36ed6580baaf250fa83620405ad81a1d98c2c436654a0c9cf6a6b8ba|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_d3d.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_loader.h|13252|abdf5f66a692620538357d29fdf78e3e2a677ee8140b7a638962ecb766585e75|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_loader.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_params.h|7744|943bc8cc5cdae03b6303016fbad3183636f2335ae27a2d18776798c3b4efabbc|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_params.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_standalone_common.h|12985|38413c3338b0aea0202c07da95d426bfee7080a42913823fa2d9dd585b087b53|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_standalone_common.h
+file|dlss|-|dlss-sdk\include\nvsdk_ngx_standalone_cuda.h|10906|b23436ed5040051ac8e81554c9af080f2463c941435bbc3b82222e5431a09499|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_standalone_cuda.h
+part|xess|Intel XeSS|3.0.2|all|https://github.com/intel/xess|https://github.com/intel/xess/blob/v3.0.2/LICENSE.txt
+zip|xess|76839749|88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990|https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip
+item|xess|libxess.dll|xess-sdk\bin\libxess.dll|77795704|251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7|bin/libxess.dll
+item|xess|libxess_fg.dll|xess-sdk\bin\libxess_fg.dll|22957432|ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27|bin/libxess_fg.dll
+item|xess|libxell.dll|xess-sdk\bin\libxell.dll|415368|d2030dcd694fda8f2ec7e044b13e6db8f0b56d4ba9113a5efad334e3f3ded8c7|bin/libxell.dll
+item|xess|XeSS-LICENSE.txt|xess-sdk\LICENSE.txt|4194|784be42c39a4a4d03cf85d88e15e59d75828fca773ce45b8dbfffbd7eaf208df|LICENSE.txt
+item|xess|XeSS-third-party-programs.txt|xess-sdk\third-party-programs.txt|35788|e8d8899dbfc4de0e8ca25560be9358e03c1405d7c956d20a1838c3c709b9b51c|third-party-programs.txt
+file|xess|-|xess-sdk\inc\xell\xell.h|7877|0a65a677001edf473156e6ed1d6cf97150fa12ff9930811bbaf4613b080c11b2|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xell/xell.h
+file|xess|-|xess-sdk\inc\xell\xell_d3d12.h|1200|e3b07f2f3adc317416a6aaa2343ae9b56c7707a34bb0e56fbefea14463a76bce|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xell/xell_d3d12.h
+file|xess|-|xess-sdk\inc\xess\xess.h|15991|98dc435f5aed252d83a161fc1f86223f20c67eb863214fe3b5cb215a3f6e3319|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xess/xess.h
+file|xess|-|xess-sdk\inc\xess\xess_d3d12.h|8107|a582a60c3e39ee6fd6aa4871e23082cfb5ec510f98a19fc04acf7a7edb2f6b6c|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xess/xess_d3d12.h
+file|xess|-|xess-sdk\inc\xess_fg\xefg_swapchain.h|22983|39f20fc1eef0b5d3fd41e25a2c5c04734d1a2cbdcf3f3da1c86cefef181ce976|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xess_fg/xefg_swapchain.h
+file|xess|-|xess-sdk\inc\xess_fg\xefg_swapchain_d3d12.h|15206|1aa9a1c31214aaefb2c4ca4fd3bce29a166c8384148466d69f679ea554cf2dbc|https://raw.githubusercontent.com/intel/xess/v3.0.2/inc/xess_fg/xefg_swapchain_d3d12.h
+part|fsr|AMD FSR|2.4.0|all|https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK|https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/v2.4.0/docs/license.md
+file|fsr|amd_fidelityfx_loader_dx12.dll|fsr-sdk\Kits\FidelityFX\signedbin\amd_fidelityfx_loader_dx12.dll|39184|e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll
+file|fsr|amd_fidelityfx_upscaler_dx12.dll|fsr-sdk\Kits\FidelityFX\signedbin\amd_fidelityfx_upscaler_dx12.dll|57664272|aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll
+file|fsr|amd_fidelityfx_framegeneration_dx12.dll|fsr-sdk\Kits\FidelityFX\signedbin\amd_fidelityfx_framegeneration_dx12.dll|29679376|e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll
+file|fsr|FSR-LICENSE.txt|fsr-sdk\license.md|65681|410f9c138e766e846acf2dc93db768198def0293a017d7e3296815b451688dbe|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/docs/license.md
+file|fsr|-|fsr-sdk\Kits\FidelityFX\api\include\ffx_api.h|10848|4d9dcf243ef5efbf03340a02f16b51a22053243a22e8a9a0b3ce91c26982b4bf|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\api\include\ffx_api_types.h|13637|53f07c113a9ba493f297656e4481b6539aed0afc9f3cc8da682aa477d270c46c|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_types.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\api\include\dx12\ffx_api_dx12.h|11323|c9afbc3c4c673723e9e5369a666f0ff54560543b5a93537f8ff453bf1c3bf530|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/dx12/ffx_api_dx12.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\upscalers\include\ffx_upscale.h|19576|13091e7fe5fd9c82b1fb7c044b9f08f664d9653f599d2ea500738709236fca4d|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/upscalers/include/ffx_upscale.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\framegeneration\include\ffx_framegeneration.h|26606|bc78a18aa95f5157b4699b0602700592b624788c5bc55d1762cb46a1b6557ca1|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/framegeneration/include/ffx_framegeneration.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\framegeneration\include\ffx_framegeneration_api_types.h|4976|396596af3df63310674e8036abd2ad0fcd061e61334e7a2c76653a2be3c686b4|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/framegeneration/include/ffx_framegeneration_api_types.h
+file|fsr|-|fsr-sdk\Kits\FidelityFX\framegeneration\include\dx12\ffx_api_framegeneration_dx12.h|10575|8ddb1cb78f83caf3598509df4968e84c851504cd6c00d9923261a5fc2c7ef0ed|https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/framegeneration/include/dx12/ffx_api_framegeneration_dx12.h
+part|mfg|MFG-Unlocker|1.8.1|nvidia-optional|https://github.com/dashdogy/MFG-Unlocker|https://github.com/dashdogy/MFG-Unlocker/blob/v1.8.1/LICENSE|dlss,xess
+zip|mfg|6731253|76c935760981f9870f63d5d0295ae75d4eeb69c97ccc6bdfc32fcdfab414fd1a|https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.8.1/MFGUnlocker-v1.8.1.zip
+item|mfg|mfg\MFGUnlocker.dll|mfg-unlocker\MFGUnlocker.dll|18609664|9e2173a119684b0352f3390cd762905239ffcc23ad52b1011949700c5d1e8fa7|MFGUnlocker.dll
+item|mfg|mfg\RTXMFG-Streamline\sl.interposer.dll|mfg-unlocker\RTXMFG-Streamline\sl.interposer.dll|652928|8c87c9499461da561edd529aa9bf7831d67d7b94ebb1c1a5ed54ef4934e1ea4c|Only for games without DLSS/RTXMFG-Streamline/sl.interposer.dll
+item|mfg|mfg\RTXMFG-Streamline\LICENSE-Streamline.txt|mfg-unlocker\RTXMFG-Streamline\LICENSE-Streamline.txt|1591|7b6f23e7d6f3ad6292f9308d2b42cdc3d82ae4e9b2abb55f230279d83bedd43d|Only for games without DLSS/RTXMFG-Streamline/LICENSE-Streamline.txt
+item|mfg|mfg\RTXMFG-Streamline\Streamline-3rd-party-licenses.md|mfg-unlocker\RTXMFG-Streamline\Streamline-3rd-party-licenses.md|14682|cb251639994465f31d2178c16acedf1ff4f9cef1c370a09782ed36d4c86c1dca|Only for games without DLSS/RTXMFG-Streamline/Streamline-3rd-party-licenses.md
+file|mfg|mfg\MFG-Unlocker-LICENSE.txt|mfg-unlocker\MFG-Unlocker-LICENSE.txt|1071|433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f|https://raw.githubusercontent.com/dashdogy/MFG-Unlocker/v1.8.1/LICENSE
+file|mfg|mfg\MFG-Unlocker-NOTICE.md|mfg-unlocker\MFG-Unlocker-NOTICE.md|3067|aea9182df81040a06cfbbaab2a07456ac85b8fa0c7d93e557ec370e309c7c5d5|https://raw.githubusercontent.com/dashdogy/MFG-Unlocker/v1.8.1/NOTICE.md

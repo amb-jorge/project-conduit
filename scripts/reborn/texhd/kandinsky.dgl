@@ -1,0 +1,115 @@
+# version: 0.0.0
+# From stable-diffusion.cpp (MIT), docs/models/kandinsky_imagesr.md; aumentar.py gives the paths.
+
+var {
+    dit_path = "modelos/gd/kandinsky.safetensors"
+    vae_path = "modelos/gd/ae.safetensors"
+    input_dir = "in"
+    output_path = "out/%05d.png"
+    upscale_factor = 4
+    creativity = 4
+}
+
+fn calibrated_timestep(factor, level) {
+    x1 = tensor::vector([0.005, 0.015, 0.025, 0.035, 0.05, 0.07, 0.086, 0.10, 0.118])
+    x2 = tensor::vector([0.07, 0.086, 0.118, 0.134, 0.15, 0.18, 0.21, 0.27, 0.30])
+    x4 = tensor::vector([0.17, 0.1885, 0.207, 0.2255, 0.244, 0.278, 0.312, 0.346, 0.38])
+    levels = [x1, x2, tensor::vector([]), x4][factor - 1]
+    # index_select rejects negative levels instead of counting from the end.
+    return tensor::index_select(levels, axis = 0, indices = [level])[0]
+}
+
+fn double_angle(weight, step) {
+    return tensor::mul(weight, tensor::affine(weight, scale = -4, offset = 4))
+}
+
+fn hann_window() {
+    # Hann(i) = sin(pi*i/1024)^2. Start at 1/32 of the angle and double it five times.
+    angle = tensor::mul(tensor::cast(tensor::arange(0, 1024), "f32"), 3.141592653589793 / 32768)
+    squared = tensor::mul(angle, angle)
+    sine = tensor::mul(angle, tensor::add(1, tensor::mul(squared, tensor::affine(squared, scale = 1 / 120, offset = -1 / 6))))
+    return fold([0, 1, 2, 3, 4], tensor::mul(sine, sine), process = double_angle)
+}
+
+fn boundary_window(window, index, count) {
+    left = tensor::full([512], 1 - math::min(1, index))
+    right = tensor::full([512], 1 - math::min(1, count - index - 1))
+    return tensor::maximum(window, tensor::concat([left, right], axis = 0))
+}
+
+fn pad_indices(length, tile) {
+    padded = length + tile - math::min(length, tile)
+    indices = tensor::cast(tensor::arange(0, padded), "f64")
+    return tensor::cast(tensor::clamp(indices, 0, length - 1), "i64")
+}
+
+fn place(index, geometry) {
+    cols = geometry.cols
+    row = math::floor(index / cols)
+    col = index - row * cols
+    return {row = row, col = col, left = math::min(col * geometry.stride, geometry.width - geometry.side), top = math::min(row * geometry.stride, geometry.height - geometry.side)}
+}
+
+fn enc(index, pixels, geometry, vae, rng) {
+    p = place(index, geometry)
+    tile = tensor::crop(pixels, axes = [0, 1], start = [p.left, p.top], size = [geometry.side, geometry.side])
+    enlarged = tensor::clamp(tensor::interpolate(tile, [1024, 1024], mode = "bicubic"), 0, 1)
+    return tensor::mul(vae_encode(vae, enlarged, rng = rng, posterior = "mode"), 0.3611)
+}
+
+fn den(latent, sigmas, predict, rng) {
+    return tensor::div(sample(latent, sigmas, predict = predict, method = "euler", rng = rng), 0.3611)
+}
+
+fn add_tile(state, index, latents, geometry, vae, window) {
+    p = place(index, geometry)
+    decoded = vae_decode(vae, latents[index], dtype = "f32", tiling = tiling(tile_size_w = 72, tile_size_h = 72, target_overlap = 0.15))
+    wx = boundary_window(window, p.col, geometry.cols)
+    wy = boundary_window(window, p.row, geometry.rows)
+    weight = tensor::mul(wx, tensor::reshape(wy, [1, 1024]))
+    x = p.left * geometry.factor
+    y = p.top * geometry.factor
+    pad = [x, geometry.width * geometry.factor - x - 1024, y, geometry.height * geometry.factor - y - 1024]
+    return {
+        pixels = tensor::add(state.pixels, tensor::pad(tensor::mul(decoded, weight), pad)),
+        weights = tensor::add(state.weights, tensor::pad(weight, pad))
+    }
+}
+
+fn prepare(image, vae, factor) {
+    side = math::ceil_div(1024, factor)
+    input = image::to_f32(image, channels = 3)
+    shape = tensor::shape(input)
+    stride = math::floor(7 * side / 8)
+    padded_x = tensor::index_select(input, axis = 0, indices = pad_indices(shape[0], side))
+    pixels = tensor::index_select(padded_x, axis = 1, indices = pad_indices(shape[1], side))
+    padded = tensor::shape(pixels)
+    width = padded[0]
+    height = padded[1]
+    cols = 1 + math::ceil_div(width - side, stride)
+    rows = 1 + math::ceil_div(height - side, stride)
+    geometry = {width = width, height = height, cols = cols, rows = rows, side = side, stride = stride, factor = factor, w0 = shape[0], h0 = shape[1]}
+    tiles = tensor::to_list(tensor::arange(0, cols * rows))
+    return {geometry = geometry, tiles = tiles, latents = map(tiles, process = enc, pixels = pixels, geometry = geometry, vae = vae, rng = make_rng("cuda", seed = 42))}
+}
+
+fn restore(item, sigmas, predict) {
+    return {geometry = item.geometry, tiles = item.tiles, latents = map(item.latents, process = den, sigmas = sigmas, predict = predict, rng = make_rng("cuda", seed = 42))}
+}
+
+fn draw(item, vae, output_path) {
+    g = item.geometry
+    initial = {pixels = tensor::zeros([g.width * g.factor, g.height * g.factor, 3, 1]), weights = tensor::zeros([g.width * g.factor, g.height * g.factor])}
+    sum = fold(item.tiles, initial, process = add_tile, latents = item.latents, geometry = g, vae = vae, window = hann_window())
+    cropped = tensor::crop(tensor::div(sum.pixels, sum.weights), axes = [0, 1], start = [0, 0], size = [g.w0 * g.factor, g.h0 * g.factor])
+    return image::save(output_path, image::to_u8(cropped))
+}
+
+fn main() {
+    vae = load_vae(vae_path, family = "flux")
+    images = image::load_dir(input_dir)
+    ready = map(images, process = prepare, vae = vae, factor = upscale_factor)
+    dit = load_dit(dit_path, attn_type = "flash")
+    done = map(ready, process = restore, sigmas = tensor::vector([calibrated_timestep(upscale_factor, creativity), 0.0]), predict = predictor(dit, {}))
+    return map(done, process = draw, vae = vae, output_path = output_path)
+}

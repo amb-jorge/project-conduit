@@ -1,0 +1,99 @@
+# Settings
+
+Almost everything is in the launcher (*Graphics*, *Controller*, *Components*, *Extras*) or in the game (*Pause > Settings*). Both write to the same files, in
+the `cache` folder beside `ProjectConduit.exe`:
+
+- `settings.ini`: what the game's own menu has too
+- `launcher.ini`: the rest
+
+Each line is `NAME=value`. The names are environment variables of the engine; any other switch below can be tried by adding its line to `launcher.ini`.
+
+## Picture
+
+| Menu | Name | Values |
+|---|---|---|
+| Resolution | `RES_SCALE` | `1` 720p, `1.5` 1080p, `2` 1440p, `2.5` 1800p, `3` 2160p |
+| Picture Shape | `ASPECT` | `auto`, `16:9`, `16:10` (more picture above and below) |
+| Upscaling | `UPSCALER` | `off`; `dlaa`, `dlss_quality`, `dlss_balanced`, `dlss_performance`; `xess_…` and `fsr_…` with `native`, `quality`, `balanced`, `performance` |
+| Frame Generation | `FSR_FG` | `0` off, `1` FSR 2x, `2` XeSS 2x, `3` `4` XeSS 3x 4x (Intel Arc), `5` `6` `7` DLSS 2x 3x 4x (needs MFG-Unlocker) |
+| Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, or 30 to 144 |
+| Display Mode | `FULLSCREEN` | `1`, `0`; F11 while playing |
+| Screen Refresh Rate | `SCREEN_HZ` | `0` as in Windows, `max` the highest, only while the game runs |
+| VSync | `PRESENT_VSYNC` | `1`, `0`; always off with frame generation |
+| Game Language | `PS3_LANG` | `english` (default), `british`, `portuguese`, `spanish`, `french`, `german`, `italian`, `dutch`, `polish`, `russian`, `korean`, `chinese_t`; the menus list those on your disc |
+| Language of these menus | `LAUNCHER_LANG` | `en` (default), `pt` |
+
+Upscaling and frame generation count from the next start of the game.
+
+## Detail
+
+| Menu | Name | Values |
+|---|---|---|
+| **Look** | | *Original*, *Remaster Light*, *Remaster* set the seven rows below together; *Custom* shows them |
+| Colour Style | `LOOK` | `0` Original, `1` Warm, `2` Sunset, `3` Cinema, `4` Vivid, `5` Cold, `6` Modern |
+| Light Glow | `LIGHTS` | `0` to `3` |
+| Modern Effects | `MODERN` | `0` off, `1` shadows and light, `2` full, `3` wet streets |
+| Materials | `MATERIALS` | `0` to `2` |
+| Sun Shadows | `SHADOW_HD` | `0` Original, `1` Soft, `2` Ultra |
+| PS3 Haze and Blur | `PS3_SOFT` | `0` Original, `1` Less, `2` None |
+| Textures | `TEX_HD` | `0` Original, `1` HD, `2` Remaster; only with the [packs](TEXTURES.md) |
+| Sharpness | `OUT_SHARP` | `0` to `1` |
+| Shadows | `SHADOWS` | `1`, `0` |
+| Texture Filtering | `TEX_ANISO` | `-1` as the game, `0` bilinear, `4`, `8`, `16` |
+| Mipmaps | `TEX_MIPS` | `1`, `0` |
+| Detail Distance | `LOD_CLASS_SCALE` | `1` PS3, `1.5`, `2`: costs processor time |
+| Distance Blur | `DEPTH_BLUR` | `1` as the game, `2` moderate, `0` off |
+| Parked Cars | `CAR_PARK_SCALE` | `1` PS3, `1.5`, `2`, `3` |
+
+| Look | `LOOK` | `LIGHTS` | `MODERN` | `MATERIALS` | `SHADOW_HD` | `PS3_SOFT` | `TEX_HD` |
+|---|---|---|---|---|---|---|---|
+| Original | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Remaster Light | 6 | 1 | 1 | 1 | 1 | 2 | 1 |
+| Remaster | 6 | 2 | 3 | 2 | 2 | 2 | 2 |
+
+## Controls
+
+| Menu | Name | Values |
+|---|---|---|
+| Vibration | `PAD_RUMBLE` | `1`, `0` |
+| Stick Deadzone | `PAD_DEADZONE` | per cent, `10` |
+| Motion Sensors | `PAD_MOTION` | `1`, `0` (then the left stick steers the Lightning Storm) |
+| Light Bar | `PAD_LIGHTBAR` | `karma`, a colour as `RRGGBB`, `off` |
+| Touchpad | `PAD_TOUCHPAD` | `1` = SELECT (map), `0` |
+| Button Prompts | `KBM_GLYPHS` | `1` those of what you are using, `0` controller, `2` keyboard and mouse |
+| Mouse Speed, Invert Mouse | `PAD_MOUSE_SPEED`, `PAD_MOUSE_INVERT_Y` | larger = slower; `0` turns the mouse off in the game (also *Controller > Mouse in Game*) |
+| In-game Trainer (F10) | `TRAINER` | `1`, `0` |
+
+## Suggested starting points
+
+| | Resolution | Upscaling | Look |
+|---|---|---|---|
+| RTX 3070, 1440p screen (tested) | 1440p | DLSS Quality | Remaster |
+| Integrated Arc, 1440p screen (tested) | 1080p | off: our own upscaler is faster there | Original |
+| Integrated Radeon, handhelds (not tested) | 1080p | FSR Quality | Original or Remaster Light |
+
+With integrated graphics the engine also lowers the internal size by itself for a moment when the card cannot keep up (`RES_DYN`, `0` turns it off).
+
+## NVIDIA: the card runs slowly
+
+At a medium load the driver may leave the card at low clocks. *NVIDIA Control Panel > Manage 3D settings > Program settings > Add >*
+`inFamousRecomp.exe` (in the `motor` folder beside `ProjectConduit.exe`) *> Power management mode > Prefer maximum performance*. Nothing done from inside the
+game changed this; we tried.
+
+## Switches for testing
+
+All of these are on (or automatic) by default where they help; `0` turns the change off. Those marked `ab` alternate by themselves every few seconds in one
+run, which is the only fair way to compare on a laptop.
+
+| Name | What it is |
+|---|---|
+| `OVERLAP` (`ab`), `VIEW_OVERLAP` (`ab`) | the next frame is simulated while meshes / visibility jobs still run |
+| `RF_OVERLAP`, `SHZ_LAZY`, `RES_DYN` (`ab`), `VC_UMA` | graphics card and drawing thread overlap, unused depth clears, dynamic size, integrated graphics |
+| `SPURS_LANES`, `SPURS_ECORE_LANES`, `CCD_AWARE`, `POWER_SHARE`, `AUDIO_ECORE` | where threads run |
+| `SPU_RGN` | whole-function SPU loops |
+| `WALK_OPT`, `TEX_SUB`, `VC_CHG`, `COH_BUCKET`, `GCM_STATE_PACKET` | command list, texture and vertex checks, reservations |
+| `VBLANK_HZ`, `PRESENT_LATENCY`, `OUT_SCALE` | pace, frames waiting, our own upscaler |
+| `PERF=1`, `GPUPROF=2` or `3`, `SHOWN_STAT=1`, `MAINSTEPS=1` | measurements, written to the log |
+| `PROMPTS_HD`, `MOVIE_EDGE` | HD button icons, fix for the edge of films |
+
+[OPTIMIZATIONS.md](OPTIMIZATIONS.md) says what each did.

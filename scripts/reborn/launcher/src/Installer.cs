@@ -1,0 +1,365 @@
+// Project-Conduit-Setup.exe: this same program with the project's own files inside (make_setup.ps1) instead of the engine. It asks for the
+// player's copy of the game, a folder and the components, looks for the tools that are needed, and then runs setup.ps1, which does all the
+// work and says how it goes in lines that begin with "@".
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Launcher
+{
+    sealed class Builder
+    {
+        public static readonly string[] Steps = { "check", "upstream", "components", "python", "code", "patches", "art", "build", "launcher" };
+        static readonly double[] Weight = { 1, 3, 6, 5, 12, 2, 3, 64, 4 };
+        readonly Motor motor; readonly string temp; public readonly Parts Parts;
+        public string Game = "", To; public readonly HashSet<string> Chosen = new HashSet<string>(); public bool Desktop = true;
+
+        // what the check found
+        public volatile bool Checking; public string GameState = "", Vs; public List<string> Missing = new List<string>(); bool again;
+        // the work
+        public volatile bool Running; public int Step = -1; public readonly HashSet<string> Finished = new HashSet<string>(); public string Line = ""; public double Inside; public DateTime Since;
+        Process child; bool stopped; string buildLog; int marks;
+        public event Action Changed = () => { };
+
+        public Builder(Motor m)
+        {
+            motor = m; temp = Path.Combine(Path.GetTempPath(), "inFamous_setup"); Directory.CreateDirectory(temp); Parts = new Parts(temp);
+            foreach (var p in Parts.All) if (Parts.Fits(p) && p.For != "nvidia-optional") Chosen.Add(p.Id);
+            var places = Setup.Places().Select(x => Path.GetPathRoot(x) + @"Games\Project Conduit").ToList(); To = places.FirstOrDefault(x => File.Exists(x + @"\setup.ps1")) ?? places.FirstOrDefault(x => Setup.FreeAt(x) > 8L << 30) ?? places.FirstOrDefault() ?? @"C:\Games\Project Conduit";
+            string here = Path.GetDirectoryName(Setup.Self); var seen = new List<string> { here }; seen.AddRange(Setup.Places().SelectMany(x => new[] { Path.GetPathRoot(x) + @"Games\inFamous PC", Path.GetPathRoot(x) + @"Games\inFamous", Path.GetPathRoot(x) + "inFamous" }));
+            Game = seen.FirstOrDefault(HasGame) ?? "";
+            string test = Environment.GetEnvironmentVariable("LAUNCHER_SETUP");      // "game|folder|dlss,xess": to try the window without choosing folders; it makes no shortcuts
+            if (!string.IsNullOrEmpty(test)) { var t = test.Split('|'); Game = t[0]; To = t[1]; Chosen.Clear(); foreach (string p in t[2].Split(',')) if (Parts.Find(p) != null) Chosen.Add(p); quiet = true; }
+        }
+        /// <summary>PS3_GAME in the folder itself or one below.</summary>
+        static bool HasGame(string d)
+        {
+            try { return Directory.Exists(d) && (Directory.Exists(d + @"\PS3_GAME\USRDIR") || Directory.GetDirectories(d).Any(x => Directory.Exists(x + @"\PS3_GAME\USRDIR"))); } catch (Exception) { return false; }
+        }
+        /// <summary>No window: --install <game> <folder> [components]. Everything goes to work\setup\setup.log there; no shortcuts.</summary>
+        public int Quiet(string game, string to, string parts)
+        {
+            Game = game; To = to; if (parts != "") { Chosen.Clear(); foreach (string p in parts.Split(',')) if (Parts.Find(p) != null) Chosen.Add(p); } quiet = true; string why = "?"; var e = new ManualResetEvent(false);
+            Run(w => { why = w; e.Set(); }); e.WaitOne(); try { File.AppendAllText(To + @"\work\setup\setup.log", why == null ? "installer: ready\r\n" : "installer: " + why + "\r\n"); } catch (Exception) { } return why == null ? 0 : 1;
+        }
+        bool quiet;
+        public string Components { get { string s = string.Join(",", Parts.All.Where(p => Chosen.Contains(p.Id)).Select(p => p.Id)); return s == "" ? "none" : s; } }
+        /// <summary>Why the chosen folder cannot be used, or null.</summary>
+        public string Folder()
+        {
+            if (To.Any(c => c > 126)) return L.S("b.to.ascii"); if (To.Length > 90) return L.S("b.to.long");
+            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows); foreach (string s in new[] { win, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }) if (To.StartsWith(s + "\\", StringComparison.OrdinalIgnoreCase)) return L.S("b.to.admin");
+            long free = Setup.FreeAt(To); return free < 5L << 30 ? L.F("b.to.room", (free / 1073741824.0).ToString("0.0", L.Culture), Path.GetPathRoot(To).TrimEnd('\\')) : null;
+        }
+        /// <summary>A folder the player picked: used as it is when empty or already ours, else a new one inside it.</summary>
+        public void Pick(string d)
+        {
+            d = d.TrimEnd('\\'); bool ours = File.Exists(d + @"\setup.ps1") && Directory.Exists(d + @"\scripts\reborn"), empty = d.Length > 2 && (!Directory.Exists(d) || !Directory.EnumerateFileSystemEntries(d).Any());
+            To = ours || empty ? d : d + @"\Project Conduit";
+        }
+
+        // ---- running setup.ps1
+        static string Q(string s) { return "\"" + (s.EndsWith("\\") ? s + "\\" : s) + "\""; }
+        /// <summary>The PATH as Windows has it now: tools installed a moment ago are not in ours.</summary>
+        static string NewPath()
+        {
+            var l = new List<string>(); foreach (string p in new[] { Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine), Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User), Environment.GetEnvironmentVariable("Path") })
+                if (p != null) foreach (string x in Environment.ExpandEnvironmentVariables(p).Split(';')) if (x.Trim() != "" && !l.Contains(x, StringComparer.OrdinalIgnoreCase)) l.Add(x);
+            return string.Join(";", l);
+        }
+        Process Start(string script, string args, Action<string> line)
+        {
+            var i = new ProcessStartInfo(Environment.SystemDirectory + @"\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + Q(script) + " " + args)
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(script) };
+            i.EnvironmentVariables["INF_SETUP_UI"] = "1"; i.EnvironmentVariables["Path"] = NewPath(); i.EnvironmentVariables.Remove("PSModulePath");
+            var p = new Process { StartInfo = i }; DataReceivedEventHandler h = (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) lock (this) line(e.Data.TrimEnd()); };
+            p.OutputDataReceived += h; p.ErrorDataReceived += h; p.Start(); Leash.Hold(p); p.StandardInput.Close(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); return p;
+        }
+
+        /// <summary>Looks for the tools and at the game, in the background.</summary>
+        public void Check()
+        {
+            if (Running) return; lock (this) { if (Checking) { again = true; return; } Checking = true; again = false; } Changed();
+            new Thread(() =>
+            {
+                var miss = new List<string>(); string game = Game == "" ? "" : "none", vs = null;
+                try
+                {
+                    string s = temp + @"\setup.ps1"; File.WriteAllBytes(s, motor.Peek("setup.ps1"));
+                    using (var p = Start(s, "-Check" + (Game == "" ? "" : " -Game " + Q(Game)), l => { if (l.StartsWith("@miss ")) miss.Add(l.Substring(6)); else if (l.StartsWith("@game ")) game = l.Substring(6); else if (l.StartsWith("@vs ")) vs = l.Substring(4); })) p.WaitForExit();
+                }
+                catch (Exception e) { Line = e.Message; }
+                Missing = miss; GameState = game; Vs = vs; Checking = false; Changed(); if (again) Check();
+            }) { IsBackground = true, Name = "check" }.Start();
+        }
+
+        /// <summary>Everything, from copying the project's files to the finished game. done(null) = it worked, else the reason.</summary>
+        public void Run(Action<string> done)
+        {
+            Running = true; stopped = false; Step = 0; Inside = 0; Finished.Clear(); Since = DateTime.Now; buildLog = To + @"\work\setup\build.log"; Line = "";
+            new Thread(() =>
+            {
+                string why = null; var fail = new List<string>(); SetThreadExecutionState(0x80000003); var tick = new Timer(_ => Peek(), null, 1000, 1000);
+                try
+                {
+                    motor.Extract(To); Directory.CreateDirectory(To + @"\work\setup"); try { if (File.Exists(buildLog)) File.Delete(buildLog); } catch (Exception) { }
+                    using (var log = new StreamWriter(To + @"\work\setup\setup.log", false, new UTF8Encoding(false)) { AutoFlush = true })
+                        using (child = Start(To + @"\setup.ps1", "-Game " + Q(Game) + " -Components " + Components, l => { log.WriteLine(l); Hear(l, fail); }))
+                        { child.WaitForExit(); if (child.ExitCode != 0) why = fail.Count > 0 ? string.Join(" ", fail) : L.F("b.code", child.ExitCode); }
+                    if (stopped) why = ""; else if (why == null && !File.Exists(To + @"\dist\ProjectConduit.exe")) why = L.F("b.code", 0);
+                    if (why == null) After();
+                }
+                catch (Exception e) { var t = Trouble.From(e, To); why = t != null ? t.Head + ". " + t.Advice : e.Message; }
+                finally { tick.Dispose(); SetThreadExecutionState(0x80000000); Running = false; child = null; }
+                done(why);
+            }) { IsBackground = true, Name = "setup" }.Start();
+        }
+        void After()
+        {
+            if (L.Lang != "en" && !File.Exists(To + @"\dist\cache\launcher.ini")) { Directory.CreateDirectory(To + @"\dist\cache"); File.WriteAllText(To + @"\dist\cache\launcher.ini", "LAUNCHER_LANG=" + L.Lang + "\r\n"); }
+            if (quiet) return;
+            Setup.Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs), To + @"\dist"); if (Desktop) Setup.Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), To + @"\dist");
+        }
+        void Hear(string l, List<string> fail)
+        {
+            if (l.StartsWith("@step ")) { int i = Array.IndexOf(Steps, l.Substring(6)); if (i >= 0) { for (int k = Step; k >= 0 && k < i; k++) Finished.Add(Steps[k]); Step = i; Inside = 0; marks = 0; } }
+            else if (l.StartsWith("@done ")) Finished.Add(l.Substring(6)); else if (l.StartsWith("@fail ")) fail.Add(l.Substring(6)); else if (l.StartsWith("@")) return;
+            else { Line = l.Trim(); if (Step >= 0 && Steps[Step] == "code" && l.StartsWith("[")) Inside = Math.Min(0.98, ++marks / 19.0); }
+            Changed();
+        }
+        /// <summary>The compiler writes to a log; its last "[120/900]" is the progress.</summary>
+        void Peek()
+        {
+            if (Step >= 0 && Steps[Step] == "build") try
+            {
+                using (var f = new FileStream(buildLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    f.Position = Math.Max(0, f.Length - 4096); var b = new byte[4096]; int n = f.Read(b, 0, b.Length); var m = Regex.Matches(Encoding.UTF8.GetString(b, 0, n), @"\[(\d+)/(\d+)\]([^\r\n]*)");
+                    if (m.Count > 0) { var x = m[m.Count - 1]; Inside = double.Parse(x.Groups[1].Value) / Math.Max(1, double.Parse(x.Groups[2].Value)); Line = L.F("b.file", x.Groups[1].Value, x.Groups[2].Value); }
+                }
+            }
+            catch (Exception) { }
+            Changed();
+        }
+        public double Total { get { double t = 0; for (int i = 0; i < Steps.Length; i++) t += Finished.Contains(Steps[i]) ? Weight[i] : i == Step ? Weight[i] * Inside : 0; return t / Weight.Sum(); } }
+        public void Stop() { stopped = true; try { if (child != null) Process.Start(new ProcessStartInfo("taskkill.exe", "/pid " + child.Id + " /t /f") { UseShellExecute = false, CreateNoWindow = true }); } catch (Exception) { } }
+
+        // ---- the tools
+        public static bool HasWinget { get { return File.Exists(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Microsoft\WindowsApps\winget.exe"); } }
+        const string VsAdd = "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add Microsoft.VisualStudio.Component.VC.CMake.Project --add Microsoft.VisualStudio.Component.VC.Llvm.Clang --add Microsoft.VisualStudio.Component.VC.Llvm.ClangToolset";
+        public static string Site(string id) { return id == "git" ? "https://git-scm.com/download/win" : id == "python" ? "https://www.python.org/downloads/" : "https://visualstudio.microsoft.com/downloads/"; }
+        /// <summary>Opens a window of Windows' own package manager; its questions and licences are for the player to answer there.</summary>
+        public void GetTool(string id)
+        {
+            if (id == "vsparts" && !string.IsNullOrEmpty(Vs))
+            {
+                Process.Start(new ProcessStartInfo(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) + @"\Microsoft Visual Studio\Installer\setup.exe", "modify --installPath " + Q(Vs) + " --passive --norestart " + VsAdd) { UseShellExecute = true }); return;
+            }
+            string what = id == "git" ? "--id Git.Git" : id == "python" ? "--id Python.Python.3.13 --scope user" : "--id Microsoft.VisualStudio.2022.BuildTools --override \"--passive --wait --norestart " + VsAdd + "\"";
+            string bat = temp + @"\" + id + ".cmd"; File.WriteAllText(bat, "@echo off\r\ntitle " + L.S("n." + id) + "\r\nwinget install -e --source winget " + what + "\r\necho.\r\npause\r\n", Encoding.Default); Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true });
+        }
+        [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint f);
+    }
+
+    /// <summary>Children that end with this program, however it ends.</summary>
+    static class Leash
+    {
+        [StructLayout(LayoutKind.Sequential)] struct Basic { public long A, B; public uint Flags; public UIntPtr C, D; public uint E; public UIntPtr F; public uint G, H; }
+        [StructLayout(LayoutKind.Sequential)] struct Limits { public Basic Basic; public ulong I1, I2, I3, I4, I5, I6; public UIntPtr M1, M2, M3, M4; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr a, string n);
+        [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr j, int c, ref Limits l, int n);
+        [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr j, IntPtr p);
+        static IntPtr job;
+        public static void Hold(Process p)
+        {
+            try { if (job == IntPtr.Zero) { job = CreateJobObject(IntPtr.Zero, null); var l = new Limits(); l.Basic.Flags = 0x2000; SetInformationJobObject(job, 9, ref l, Marshal.SizeOf(typeof(Limits))); } AssignProcessToJobObject(job, p.Handle); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>Windows' folder window (the one with the address bar).</summary>
+    static class FolderWindow
+    {
+        [ComImport, Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")] class Dialog { }
+        [ComImport, Guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IFileDialog
+        {
+            [PreserveSig] int Show(IntPtr w); void A1(); void A2(); void A3(); void A4(); void A5(); void SetOptions(uint o); void GetOptions(out uint o); void A8(); void SetFolder(IShellItem i); void A10(); void A11(); void A12(); void A13();
+            void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string t); void A15(); void A16(); void GetResult(out IShellItem i);
+        }
+        [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IShellItem { void B1(); void B2(); void GetDisplayName(uint k, [MarshalAs(UnmanagedType.LPWStr)] out string n); }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string p, IntPtr c, [MarshalAs(UnmanagedType.LPStruct)] Guid g, out IShellItem i);
+        public static string Ask(string title, string at)
+        {
+            try
+            {
+                var d = (IFileDialog)new Dialog(); uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40 | 0x8); d.SetTitle(title);      // folders, real ones; the current folder stays
+                while (!string.IsNullOrEmpty(at) && !Directory.Exists(at)) at = Path.GetDirectoryName(at);
+                if (!string.IsNullOrEmpty(at)) try { IShellItem i; SHCreateItemFromParsingName(at, IntPtr.Zero, typeof(IShellItem).GUID, out i); d.SetFolder(i); } catch (Exception) { }
+                if (d.Show(Native.GetForegroundWindow()) != 0) return null; IShellItem r; d.GetResult(out r); string n; r.GetDisplayName(0x80058000, out n); return n;
+            }
+            catch (Exception) { return null; }
+        }
+    }
+
+    // ================================================================ the installer's pages
+    abstract class BuildPage : ListPage
+    {
+        protected readonly Builder B; Action moved; protected BuildPage(Builder b) { B = b; }
+        public override string Title { get { return L.S("b.title"); } }
+        public override void Enter() { if (moved == null) { var d = Dispatcher; moved = () => d.BeginInvoke(DispatcherPriority.Background, new Action(() => { if (St.Page == this) { Heard(); St.Refresh(); } })); } B.Changed -= moved; B.Changed += moved; base.Enter(); }
+        public override void Leave() { if (moved != null) B.Changed -= moved; }
+        protected virtual void Heard() { }
+        protected static void Head(DrawingContext dc, string s) { GameFont.Center(dc, s, 640, 158, 40, Ink.Black); Ink.Rule(dc, 0, 1180, 178, Ink.Line, 1); }
+    }
+
+    sealed class SetupPage : BuildPage
+    {
+        public SetupPage(Builder b) : base(b) { }
+        protected override void Build() { Size = 30; Step = 53; X = 190; VX = 470; Y0 = 232; RowRight = 1100; Fill(); }
+        static string Fit(string s) { return GameFont.Fit(s, 30, 620); }
+        void Fill()
+        {
+            Rows.Clear(); Rows.Add(new Row(L.S("g.go"), State, Go));
+            Rows.Add(new Row(L.S("b.game") + ":", () => GameLine() ?? L.S("b.game.d"), () => { string d = FolderWindow.Ask(L.S("b.game.d"), B.Game); if (d != null) { B.Game = d; B.GameState = ""; B.Check(); } }) { Value = () => B.Game == "" ? L.S("b.game.pick") : Fit(B.Game) });
+            Rows.Add(new Row(L.S("g.place") + ":", () => B.Folder() ?? L.S("b.to.d"), () => { string d = FolderWindow.Ask(L.S("b.to.d"), B.To); if (d != null) B.Pick(d); }) { Value = () => Fit(B.To) });
+            Rows.Add(new Row(L.S("parts") + ":", () => L.S("b.parts.d"), () => St.Push(new ChoosePage(B))) { Value = () => Fit(B.Chosen.Count == 0 ? L.S("b.parts.no") : string.Join(", ", B.Parts.All.Where(p => B.Chosen.Contains(p.Id)).Select(p => p.Name.Split(' ').Last()))) });
+            Rows.Add(new Row(L.S("g.icon"), () => L.S("g.icon.d"), () => L.S(B.Desktop ? "g.icon.y" : "g.icon.n"), d => B.Desktop = !B.Desktop));
+            Rows.Add(new Row(L.S("uilang"), () => L.S("uilang.d"), () => L.Lang == "pt" ? "Português" : "English", d => { L.Set(L.Lang == "pt" ? "en" : "pt"); Fill(); St.Refresh(); }));
+            Rows.Add(new Row(L.S("quit"), null, () => St.Quit())); VX = Math.Max(470, X + 24 + Rows.Where(r => r.Value != null).Max(r => GameFont.Width(r.Label, Size)));
+        }
+        public override void Enter() { base.Enter(); if (!St.Still) B.Check(); }
+        public override void Focused() { if (!B.Checking && (B.Missing.Count > 0 || B.GameState != "ok")) B.Check(); }
+        string GameLine() { return B.Game == "" ? null : B.GameState == "ok" ? L.S("b.game.ok") : B.GameState == "noelf" ? L.S("b.game.noelf") : B.GameState == "other" ? L.S("b.game.other") : B.GameState == "none" ? L.S("b.game.none") : L.S("b.checking"); }
+        string State()
+        {
+            if (B.Game == "") return L.S("b.game.first"); if (B.Checking) return L.S("b.checking"); if (B.GameState != "ok") return GameLine(); if (B.Folder() != null) return B.Folder();
+            return B.Missing.Count > 0 ? L.F("b.miss", string.Join(", ", B.Missing.Select(m => L.S("n." + m)))) : L.S("b.go.d");
+        }
+        void Go()
+        {
+            if (B.Checking) return; if (B.Game == "" || B.GameState != "ok") { Select(1); return; } if (B.Folder() != null) { Select(2); return; }
+            if (B.Missing.Count > 0) St.Push(new NeedsPage(B)); else TermsPage.Begin(St, B);
+        }
+        protected override void Extra(DrawingContext dc) { Head(dc, L.S("b.head")); }
+        public override void On(Nav n) { if (n == Nav.Back) { if (Sel == Rows.Count - 1) St.Quit(); else Select(Rows.Count - 1); } else base.On(n); }
+        public override Hint[] Hints() { return new[] { new Hint(Btn.UpDown, L.S("h.move"), Nav.None), Cur != null && Cur.Change != null ? new Hint(Btn.LeftRight, L.S("h.change"), Nav.Right) : new Hint(Btn.Ok, L.S("h.ok"), Nav.Ok) }; }
+    }
+
+    /// <summary>Which of DLSS, XeSS, FSR and the mod to download.</summary>
+    sealed class ChoosePage : BuildPage
+    {
+        public ChoosePage(Builder b) : base(b) { }
+        public override string Title { get { return L.S("parts"); } }
+        public override bool Veil { get { return true; } }
+        protected override void Build()
+        {
+            Size = 30; Step = 53; X = 190; VX = 560; Y0 = 232;
+            foreach (var x in B.Parts.All.Where(Parts.Fits)) { var p = x; Rows.Add(new Row(p.Name, () => L.S("k." + p.Id + ".d"), () => B.Chosen.Contains(p.Id) ? L.F("k.get", L.F("k.mb", Math.Round(p.Size / 1e6))) : L.S("no"), d => Turn(p))); }
+            Rows.Add(new Row(L.S("b.licences"), () => L.S("b.licences.d"), () => TermsPage.Read(St, B))); Rows.Add(new Row(L.S("ok"), null, () => St.Pop()));
+        }
+        void Turn(Part p)
+        {
+            if (B.Chosen.Remove(p.Id)) { foreach (var x in B.Parts.All) if (x.Needs.Contains(p.Id)) B.Chosen.Remove(x.Id); } else { B.Chosen.Add(p.Id); foreach (string n in p.Needs) B.Chosen.Add(n); } St.Refresh();
+        }
+        protected override void Extra(DrawingContext dc) { Head(dc, L.S("b.parts.head")); GameFont.Block(dc, L.S("b.parts.text"), 640, 532, 19, 860, 25, Ink.Grey, 1); }
+    }
+
+    /// <summary>The last question: the components are downloaded only after the player has accepted their makers' licences.</summary>
+    sealed class TermsPage : AskPage
+    {
+        TermsPage(Builder b) : base(L.S("b.terms"), L.F("b.terms.d", string.Join(", ", Picked(b).Select(p => p.Name)), L.F("k.mb", Math.Round(Picked(b).Sum(p => p.Size) / 1e6))), null, null)
+        {
+            Add(L.S("b.terms.yes"), () => { var s = St; s.Pop(); s.Push(new WorkPage(b)); }); Add(L.S("b.licences"), () => Read(St, b)); Add(L.S("b.terms.change"), () => { var s = St; s.Pop(); s.Push(new ChoosePage(b)); }); Sel = 0;
+        }
+        public override string Title { get { return L.S("parts"); } }
+        static IEnumerable<Part> Picked(Builder b) { return b.Parts.All.Where(p => b.Chosen.Contains(p.Id)); }
+        public static void Read(Stage s, Builder b) { foreach (var p in Picked(b)) s.OpenLink(p.Licence); }
+        public static void Begin(Stage s, Builder b) { if (b.Chosen.Count > 0) s.Push(new TermsPage(b)); else s.Push(new WorkPage(b)); }
+        public static AskPage Demo(Builder b) { return new TermsPage(b); }
+    }
+
+    /// <summary>The tools that are missing and how to get them.</summary>
+    sealed class NeedsPage : BuildPage
+    {
+        public NeedsPage(Builder b) : base(b) { }
+        public override bool Veil { get { return true; } }
+        protected override void Build() { Size = 30; Step = 53; X = 190; VX = 860; Y0 = 300; Fill(); }
+        void Fill()
+        {
+            Rows.Clear(); foreach (string x in B.Missing) { string id = x; Rows.Add(new Row(L.S("n." + id), () => L.S("n." + id + ".d"), () => Get(id)) { Value = () => L.S("n.missing") }); }
+            Rows.Add(new Row(L.S(B.Missing.Count == 0 ? "g.go" : "n.again"), () => L.S(B.Checking ? "b.checking" : B.Missing.Count == 0 ? "b.go.d" : "n.again.d"), () => { if (B.Checking) return; if (B.Missing.Count == 0) { var s = St; s.Pop(); TermsPage.Begin(s, B); } else B.Check(); })); Sel = Math.Min(Sel, Rows.Count - 1);
+        }
+        void Get(string id)
+        {
+            bool auto = id == "vsparts" ? !string.IsNullOrEmpty(B.Vs) : Builder.HasWinget; var p = new AskPage(L.F("n.ask", L.S("n." + id)), L.S(id == "vsparts" ? "n.ask.vs" : auto ? "n.ask.d" : "n.ask.site"), null, null);
+            if (auto) p.Add(L.S("n.go"), () => { St.Pop(); try { B.GetTool(id); } catch (Exception e) { Note = e.Message; St.Refresh(); } }); p.Add(L.S("n.site"), () => { St.Pop(); St.OpenLink(Builder.Site(id)); }); p.Add(L.S("cancel"), () => St.Pop()); St.Push(p);
+        }
+        protected override void Heard() { Fill(); PlaceStroke(false); }
+        public override void Enter() { Fill(); base.Enter(); }
+        public override void Focused() { B.Check(); }
+        protected override void Extra(DrawingContext dc) { Head(dc, L.S(B.Missing.Count == 0 ? "n.all" : "n.head")); GameFont.Block(dc, L.S("n.text"), 640, 216, 22, 900, 28, Color.FromRgb(40, 40, 40), 1); }
+    }
+
+    /// <summary>The steps of setup.ps1 as they are done.</summary>
+    sealed class WorkPage : BuildPage
+    {
+        bool asked; public bool Demo; public WorkPage(Builder b) : base(b) { }
+        public override bool Veil { get { return true; } }
+        public override void Enter()
+        {
+            base.Enter(); if (St.Still || asked) return; asked = true;
+            B.Run(why => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (why == null) St.Start(new ReadyPage(B)); else if (why == "") St.Start(new SetupPage(B)); else St.Start(new BrokenPage(B, why));
+            })));
+        }
+        public override void On(Nav n) { if (n == Nav.Back) St.Push(new AskPage(L.S("b.stop"), L.S("b.stop.d"), L.S("b.stop.yes"), () => { St.Pop(); B.Stop(); })); }
+        public override Hint[] Hints() { return new[] { new Hint(Btn.Back, L.S("b.stop.yes"), Nav.Back) }; }
+        public override void DrawBand(DrawingContext dc) { BandText(dc, L.S("b.sub")); }
+        protected override void Extra(DrawingContext dc)
+        {
+            Head(dc, L.S("g.title")); double y = 218; int i = 0;
+            foreach (string s in Builder.Steps)
+            {
+                bool done = B.Finished.Contains(s), now = i == B.Step && !done; GameFont.Draw(dc, L.S("b.s." + s), 420, y, 23, done ? Color.FromRgb(46, 104, 38) : now ? Ink.Black : Color.FromRgb(140, 140, 140));
+                if (done) PartsPage.Tick(dc, new Point(394, y - 8), Color.FromRgb(46, 104, 38)); else if (now) Icons.Arrow(dc, new Point(394, y - 8), 7, 0, Ink.Orange); y += 29; i++;
+            }
+            PreparePage.Bar(dc, 300, 680, 508, B.Total); var t = DateTime.Now - B.Since; string time = Demo ? "4:31" : string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", (int)t.TotalMinutes, t.Seconds);
+            GameFont.Center(dc, (int)(B.Total * 100) + "%   " + time, 640, 548, 25, Ink.Orange); GameFont.Center(dc, GameFont.Fit(B.Line, 17, 860), 640, 578, 17, Ink.Grey);
+        }
+    }
+
+    sealed class ReadyPage : AskPage
+    {
+        readonly Builder b; public ReadyPage(Builder b) : base(L.S("b.ready"), L.S("b.ready.d"), null, null)
+        {
+            this.b = b; Add(L.S("b.open"), Open); Add(L.S("quit"), () => St.Quit()); Sel = 0;
+        }
+        public override string Title { get { return L.S("b.title"); } }
+        void Open() { string d = b.To + @"\dist"; try { Process.Start(new ProcessStartInfo(d + @"\ProjectConduit.exe") { WorkingDirectory = d, UseShellExecute = true }); St.Quit(); } catch (Exception) { St.OpenFolder(d); } }
+        public override void On(Nav n) { if (n != Nav.Back) base.On(n); }
+        public override Hint[] Hints() { return base.Hints().Where(h => h.Does != Nav.Back).ToArray(); }
+    }
+
+    sealed class BrokenPage : AskPage
+    {
+        readonly string why; public BrokenPage(Builder b, string why) : base(L.S("g.failed"), L.S("b.failed.d"), null, null)
+        {
+            this.why = why; Add(L.S("i.retry"), () => St.Start(new WorkPage(b))); Add(L.S("m.log"), () => St.OpenFolder(b.To + @"\work\setup")); Add(L.S("h.back"), () => St.Start(new SetupPage(b))); Sel = 0;
+        }
+        public override string Title { get { return L.S("b.title"); } }
+        protected override void Build() { base.Build(); Y0 = 452; }
+        protected override void Extra(DrawingContext dc) { base.Extra(dc); GameFont.Block(dc, why, 640, TextEnd + 12, 21, 940, 27, Ink.Orange, 1); }
+        public override void On(Nav n) { if (n != Nav.Back) base.On(n); }
+        public override Hint[] Hints() { return base.Hints().Where(h => h.Does != Nav.Back).ToArray(); }
+    }
+}

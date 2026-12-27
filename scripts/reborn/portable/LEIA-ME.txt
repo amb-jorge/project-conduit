@@ -1,0 +1,60 @@
+Project Conduit - atualizacao
+=============================
+
+INSTALAR
+  Se tens o jogo em C:\Games\inFamous PC (instalador do inFAMOUSreborn):
+    1. Cria la dentro uma pasta, por exemplo "Novo", e mete la o "ProjectConduit.exe".
+    2. Abre-o. Usa o jogo e as gravacoes que ja la tens; tudo o que e novo fica nessa pasta. A versao antiga continua a funcionar.
+  Se fizeste o jogo com o setup.ps1: abre o "ProjectConduit.exe" da pasta "dist".
+  Da primeira vez prepara o jogo numa subpasta "motor" (uns segundos).
+  Sempre que o jogo comeca e feita uma copia das gravacoes em "saves-copias".
+  Para atualizar mais tarde basta trocar o "ProjectConduit.exe".
+
+COMANDO
+  DualShock 4, DualSense, Xbox e Switch Pro, por USB ou Bluetooth, sem DS4Windows. Se usares o DS4Windows, fecha-o ou esconde o comando.
+  O touchpad (clique) e o SELECT: abre o mapa. A luz do comando segue o karma: azul = heroi, vermelho = infame.
+  A Tempestade de Raios guia-se a inclinar o comando.
+
+NO JOGO
+  Menu de pausa > Definicoes: ecra, limite de fps, resolucao, aumento de escala, aspeto, idioma.
+  F11 alterna ecra inteiro / janela.  F10 abre os truques.
+
+FLUIDEZ
+  "Sincronizacao vertical" vem ligada: cada atualizacao do ecra mostra uma imagem nova. Desligada, os comandos respondem um pouco
+  mais depressa, mas algumas imagens perdem-se. Com a geracao de frames fica sempre desligada.
+
+ASPETO: ORIGINAL OU REMASTER
+  No jogo em Menu de pausa > Definicoes > "Aspeto" (muda logo, sem reiniciar) ou no lancador em Graficos > a segunda pagina.
+  "Original": o jogo como era (vem assim). "Remaster": cores e luzes de hoje, rua molhada, relevo e brilho nos materiais, sombras do sol
+  nitidas ao perto e suaves ao longe, sem o veu dos jogos da PS3, texturas HD. "Remaster leve": o mesmo com menos peso, para portateis e
+  placas mais fracas, sem a rua molhada. "Personalizado": aparecem as opcoes uma a uma:
+  "Estilo de cores": Moderno, Quente, Por do sol, Cinema, Vivo ou Frio. "Brilho das luzes": Suave, Medio ou Forte. O painel e o mapa ficam iguais.
+  "Efeitos modernos": sombras nos cantos e raios de luz. "Completos" junta luz que ressalta e chao humido com reflexos. "Rua molhada"
+  molha o chao todo. Os reflexos so mostram o que esta no ecra.
+  "Materiais": relevo e brilho nas paredes, no chao e na roupa. "Sombras do sol": "Suaves" ou "Ultra" (pede mais da placa grafica).
+  "Brilho leitoso (PS3)": brilho das luzes, fundo desfocado e neblina dessa altura. Em "Nenhum" os predios ao longe notam-se mais a mudar.
+  "Texturas": "Original"; "HD (IA)", mais nitidas com as cores do jogo; "Remaster", com grao, relevo e cores proprias em cada material
+  (tijolo, betao, passeios, metal, madeira) em vez do cinzento. O aspeto "Remaster" usa estas ultimas. Muda logo, sem reiniciar.
+  Precisam da pasta texturas-hd ao lado do ProjectConduit.exe ("texturas.pak" = HD, "remaster.pak" = Remaster; podes ter so um).
+  Usam mais memoria da placa grafica: pensado para placas com 8 GB. Essa pasta foi feita a partir do teu jogo: nao a partilhes.
+
+PLACA NVIDIA: SE OS FPS CAIREM SEM RAZAO
+  O driver pode deixar a placa em marcha lenta porque este jogo espera muito pelo processador (numa RTX 3070: 780 MHz em vez de ~1950).
+  Painel de Controlo da NVIDIA > Gerir definicoes 3D > Definicoes do programa > Adicionar > "inFamousRecomp.exe" (pasta "motor") >
+  "Modo de gestao de energia" > "Preferir desempenho maximo". So muda este jogo; para voltar atras escolhe "Usar definicao global".
+
+DLSS, XeSS, FSR E GERACAO DE FRAMES
+  No lancador em Graficos, ou no jogo em Definicoes (contam a partir do arranque seguinte). Vem desligados.
+  Aumento de escala: DLSS so em placas NVIDIA RTX; XeSS e FSR em todas. Alivia a placa grafica, nao o processador: nas zonas com
+  muita gente quem manda e o processador. "DLAA" e "AA nativo" nao baixam a resolucao, so limpam os contornos.
+  Numa placa integrada o modo de origem (desligado) e mais rapido.
+  Geracao de frames: mostra frames inventados entre os verdadeiros. So compensa num ecra acima de 60 Hz: escolhe a mais alta em
+  "Frequencia do ecra", logo abaixo (so aparece se o ecra chegar a mais; volta ao normal quando o jogo fecha). XeSS 2x e FSR 2x funcionam em todas as placas; 3x e 4x so nas Intel Arc.
+  "DLSS 2x/3x/4x (mod)", so em placas NVIDIA RTX: usa o MFG-Unlocker, um mod de terceiros (github.com/dashdogy/MFG-Unlocker). Precisa
+  do driver 621.24 ou mais recente e, no Windows, da "Programacao de GPU acelerada por hardware" ligada (Definicoes > Sistema > Ecra >
+  Graficos). Da primeira vez o driver pode ter de ir buscar ficheiros: espera um minuto ou dois e volta a abrir o jogo. O menu do mod
+  abre com Backspace. Se nao arrancar, o jogo usa o XeSS. Se o antivirus apagar a DLL, o jogo continua a funcionar sem ela.
+
+MEDIR
+  "Teste de desempenho" no menu: sem limite de fps. Joga uns 3 minutos, de preferencia na ponte
+  de "A Fuga", fecha a janela do jogo e le o resultado.

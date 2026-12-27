@@ -1,0 +1,126 @@
+# Optimisations
+
+What was changed to make the game faster, what each change gave, and what was tried and dropped. The code comments say *Ronda N* ("round N"): the
+numbers below are the same ones.
+
+## How to read the numbers
+
+- **Laptop**: Core Ultra 9 185H, integrated Arc graphics. **Desktop**: Ryzen 9 5900X, GeForce RTX 3070, 1440p.
+- **Bridge**: the crowd in front of the barricade in "The Escape", the worst scene for the processor that we found. **City**: standing still in Archer
+  Square or on a street. **Walking**: a fixed route with running, jumping and shooting.
+- Frames per second are *drawn* frames; frames made by frame generation are given apart as *shown*.
+- Runs differ by about 3 % on the desktop, and by 20 % or more on a hot laptop. Small differences were measured by switching the change on and off every
+  few seconds **inside one run**. Numbers from different days do not compare: the same engine gave 8.3 to 9.2 ms in the morning and 9.1 to 10.0 ms in the
+  afternoon. So the gains below do not multiply into a total.
+- "Exact" means that the old and the new code ran side by side in the game and every result was equal.
+
+| Whole engine | before | after |
+|---|---|---|
+| Laptop, bridge, 720p, no limit (rounds 7 to 12) | 44.0 | 73.5 and 75.1 |
+| Desktop, bridge, 1440p, engine of round 14 against round 17, two pairs | 80.7 and 79.1 | 106.5 and 97.6 |
+| the same, slowest 1 % of frames | 45.5 and 43.7 | 55.9 and 49.2 |
+
+**The goal of a steady 120 at the bridge without frame generation is not reached.** Three chains each need about 10 ms there: the thread that reads the
+game's graphics commands, the seven lanes of the character jobs, and the game's main thread. Shortening only one of them does not raise the frame rate.
+
+## Translated code (the game's own programs)
+
+| Change | Result | Where |
+|---|---|---|
+| New compiler profile (PGO); the one supplied was out of date for about 740 functions | laptop city 77 to 86.5 fps; later profiles 101 to 108 on the bridge | `build_reborn.cmd`, [BUILDING](BUILDING.md#more-speed-a-profile-from-your-own-pc) |
+| Vector registers of the PPU kept in local variables (`PORT_PPU_VR=ALL`), together with a new profile | laptop city 78.2 to 86.7 | build option |
+| **Dead register writes** of the SPU code removed: each translated block stored every register it had changed; a whole-module liveness analysis drops 58,460 of 168,325 stores | laptop city 96.7 to 101.6; a checking build (`--check`) gave one harmless warning | `spu_deadregs.py` |
+| **Hot SPU loops as one function** instead of one per block (2.8 million jumps a frame before) | desktop bridge 82.8 to 90.1; exact over 43 million entries. Needs a [recording](BUILDING.md#more-speed-a-profile-from-your-own-pc) of your own game | `spu_region.py`, `spu_rgn.h` |
+| **Character meshes in AVX2**: triangle culling 72 to 17 cycles each, vertex transform 33 to 9 | desktop bridge 75.1 to 84.2. Culling is exact, the transform differs by less than 2e-7 | not in this repository, see below |
+| The rest of the character jobs (skinning, clearing, command building) in AVX2 | bridge +4.2 %, exact byte for byte | not in this repository, see below |
+| **PPU registers that nobody reads are not saved** at each call; the analysis follows the whole program | about 2 % of frame time; the checking build found 0 errors | `ppu_abi.py`, `ppu_opd.py` |
+| Reciprocal square root on four lanes at once | exact for all 2^32 inputs | `spu_helpers.h`, `frsqest_test.c` |
+| Shorter memory access and jump tables in all PPU code; whole-vector SPU registers | 87.9 against 92.8 in a single run: **not proven** | `PORT_PPU_MEMLEAN_EVERY`, `PORT_PPU_SWTAB`, `spu_vregs.py` |
+
+*Not in this repository*: those two do the work of the game's own character routines and were written by studying them, so we do not publish them. Without
+them the engine runs the translated routines; everything else in these lists is here.
+
+## Frames that overlap
+
+| Change | Result | Switch |
+|---|---|---|
+| The next frame is simulated while the last mesh jobs finish. Checked: no simulation step touches a byte that those jobs still read (40 frames) | laptop bridge 20.11 to 16.25 ms | `OVERLAP` |
+| The first simulation steps also run while the visibility jobs work | starts early in about 98 % of the frames; the gain was not measurable while walking | `VIEW_OVERLAP` |
+| The drawing thread hands in frame N before the card has finished N-1 | laptop walking 50 to 58, bridge at 1200p 40 to 62; desktop with Remaster 71.9 to 88.6. Automatic: only when the card is the one behind | `RF_OVERLAP` |
+| The far sun-shadow map (3,227 of 8,921 draws) is kept, shifted with the camera and renewed one third per frame | desktop city 84.2 to 91.6 with Remaster, 83.0 to 88.2 without | `SHADOW_FAR` |
+
+The automatic `RF_OVERLAP` first caused a *device hung* error in 4 of 5 starts: its fence did not know about the frame before the first overlapped one. Fixed;
+0 in 18 starts since.
+
+## Threads and cores
+
+| Change | Result | Switch |
+|---|---|---|
+| Two lanes per job list pinned to efficiency cores, so Windows does not park them | runs stuck at 23 to 50 fps: 2 of 11 before, 0 of 20 after | `SPURS_ECORE_LANES` |
+| Seven lanes instead of five for the character and animation lists | laptop bridge 44.0 to 48.3 | `SPURS_LANES` |
+| The sound mixer on an efficiency core of its own | hot laptop 62.8 to 80.7, sound dropouts 173 to 25 | `AUDIO_ECORE` |
+| Job lanes on efficiency cores on battery-powered PCs, leaving power for the graphics | laptop walking 47.5 to 51.3 | `POWER_SHARE` |
+| Processors with two core complexes: main thread and SPU lanes prefer one, graphics and sound the other | nothing on the 5900X (75.4 and 75.2). Pinning them hard was worse (65.2) | `CCD_AWARE` |
+| Variables written by different threads moved to cache lines of their own | -0.8 ms on the command thread | `rsx_d3d12_backend.c`, `cellGcmSys.c` |
+| SPU reservations looked up in a table per 128-byte line instead of one contended list | -0.13 ms (±0.03), and it fixes lost reservations, about 1 in 400 under stress | `COH_BUCKET`, `coh_test.c` |
+
+## Graphics command thread and Direct3D 12
+
+| Change | Result | Switch |
+|---|---|---|
+| The viewport constants were **read back from write-combined memory**, 8 uncached reads per draw | an upscaler at the bridge no longer costs 16 fps: 59.8 to 85.8 | |
+| Command walk: fragment program table, 16-bit index lists, earlier prefetch, fewer wake-ups, unhandled methods skipped | 10.74 to 9.59 ms, 89.6 to 93.7 fps; 212 million comparisons, 0 errors | `WALK_OPT` |
+| Shortcuts for common GCM packets | -0.27 ms | `GCM_INDEX_SETUP`, `GCM_STATE_PACKET`, `GCM_STATE_PACKET2` |
+| Textures that have not changed for 8 frames are checked one eighth at a time | bridge 111.0 to 115.1 | `TEX_SUB` |
+| Vertices that always change are not compared any more | -0.17 ms on the drawing thread, not visible in fps | `VC_CHG` |
+| A shared 2560×2560 depth buffer was cleared for about 18 passes that never used it | 1.3 to 2 ms of graphics time per frame on the laptop | `SHZ_LAZY` |
+| Integrated graphics: vertices are written straight to their final place | copies 0.83 to 0.26 ms | `VC_UMA` |
+| Integrated graphics: the internal size drops to 0.9 or 0.8 only while the card is the one that is late | with `VC_UMA`: 50.2/50.1/51.9 to 54.3/52.2/55.3 | `RES_DYN` |
+| Our own upscaler (bicubic with limited sharpening) from 1080p to the screen | laptop at 1440p: 58.0/52.7/51.6 native, 59.8 with it (limit 60) | `OUT_SCALE` |
+| The detail distance back to the PS3's (it had been raised) | laptop walking 63.5 to 67.3 | `LOD_CLASS_SCALE` |
+
+## Frames that reach the screen
+
+The frame counter can mislead: at 59 fps only 91 to 94 % of the screen's refreshes carried a new picture.
+
+- Four presentation buffers and a pace taken from the monitor (`VBLANK_HZ=auto`): walking with a limit of 60, 48 to 57 fps.
+- VSync with at most two waiting frames (`PRESENT_LATENCY`): refreshes with a new picture 91 to 98 %. It costs about 10 ms of delay on the controls.
+- `SCREEN_HZ=max` runs the monitor at its highest rate only while the game is open.
+- Frame generation, desktop, DLSS Quality with XeSS 2x: about 83 drawn and **165 shown** at the bridge, 111 and **221 to 223** in the city.
+
+## Building
+
+A full build took many minutes because half a gigabyte of warnings went through one pipe and the compilers waited for it. `/w` brought it to about two
+minutes on a 5900X.
+
+## Tried and dropped
+
+| Idea | What happened |
+|---|---|
+| Link-time optimisation | 81 to 84 fps against 86 to 90 |
+| Tuning for Zen 3, function order in the program, 64 KB pages | nothing measurable |
+| Six SPUs instead of five (`SPURS_NSPU=6`), less spinning in the lanes | nothing, or worse |
+| Five lanes instead of seven on the desktop | 73.8 fps against about 83 |
+| SPU threads pinned to one core complex (`CCD_AWARE=2`, `3`) | 65.2 and 66.9 against 75.4 |
+| Vertex cache lookups on another core (`VC_ASYNC`) | -0.37 ms on one thread, +0.44 ms per frame |
+| Vertex batches checked by quarters (`VC_SUB`) | -0.14 ms on one thread, nothing per frame |
+| Background SPU copies (`DMA_DEFER`) | correct, nothing gained at the bridge |
+| Windows' efficiency mode (EcoQoS) | did not lower the clock or the power |
+| Fewer distant animations (`LOW_CPU`) | -10 % processor time, no more fps |
+| `TPAUSE` while waiting | 65.8 against 61.6 with a larger spread than that: not proven, left on |
+| Two presentation buffers | 50 fps instead of 60 |
+| Keeping an NVIDIA card at high clocks from inside the game (Reflex boost, an idle compute queue, a CUDA context) | no effect or slower; see [SETTINGS](SETTINGS.md#nvidia-the-card-runs-slowly) |
+| Leaving out far shadows on the game's side | at most +3 %, and fragile |
+
+## Corrections made on the way
+
+- Ambient occlusion was skipped in the lighting, so the picture was too bright (average 126/119/112, now 91/82/73; RPCS3 shows 94/84/75).
+- 13 shader corrections, each with a switch: [the audit](shader-audit.pt.md) (in Portuguese). Water ripples, shadow cascades and roofs among them.
+- The count register of the PPU keeps its 64 bits in the 35 functions that read it back.
+- The purple edge of films; 16:10 with a wider view instead of a stretched picture; renaming, creating and deleting files in the console's storage.
+- Controllers through SDL3 from end to end, SIXAXIS from the real sensors, save questions in the game's own dialog, prompts for the controller in use.
+
+## Next
+
+The visibility job as native code (`jobmod_50f371dc382d_e3D90`), the main thread's far-shadow lists (`func_003E0400`), and the recording of vertex programs
+(`vp_record_cb`).
