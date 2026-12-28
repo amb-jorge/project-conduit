@@ -27,7 +27,7 @@ set "RES="
 for %%F in (art\*.png art\pad_*.txt components.txt) do set RES=!RES! /resource:%%F,%%~nxF
 %CSC% /nologo /noconfig /nostdlib+ /target:winexe /platform:x64 /optimize+ /debug- /deterministic+ /langversion:latest /codepage:65001 /warn:4 /nowarn:1701,1702 ^
   /out:out\ProjectConduit.exe /win32icon:art\icon.ico /win32manifest:app.manifest %RES% ^
-  /r:"%FW%\mscorlib.dll" /r:"%FW%\System.dll" /r:"%FW%\System.Core.dll" /r:"%FW%\System.Xml.dll" /r:"%FW%\System.Xaml.dll" /r:"%FW%\System.Management.dll" /r:"%FW%\System.IO.Compression.dll" ^
+  /r:"%FW%\mscorlib.dll" /r:"%FW%\System.dll" /r:"%FW%\System.Core.dll" /r:"%FW%\System.Xml.dll" /r:"%FW%\System.Xaml.dll" /r:"%FW%\System.Management.dll" /r:"%FW%\System.IO.Compression.dll" /r:"%FW%\System.Web.Extensions.dll" ^
   /r:"%FW%\WPF\WindowsBase.dll" /r:"%FW%\WPF\PresentationCore.dll" /r:"%FW%\WPF\PresentationFramework.dll" src\*.cs
 if errorlevel 1 ( echo Build failed. & exit /b 1 )
 copy /y THIRD-PARTY.txt out\ >nul

@@ -185,12 +185,19 @@ namespace Launcher
         void Fill()
         {
             Rows.Clear();
-            Rows.Add(new Row(L.S("play"), null, () => St.Play())); Rows.Add(new Row(L.S("graphics"), null, () => St.Push(new GraphicsPage(0)))); Rows.Add(new Row(L.S("pad"), null, () => St.Push(new PadPage())));
+            Rows.Add(new Row(L.S("play"), null, () => St.Play())); if (St.News.State == NewState.Found) Rows.Add(new Row(L.F("u.main", St.News.New), null, () => St.Push(new UpdatePage()))); Rows.Add(new Row(L.S("graphics"), null, () => St.Push(new GraphicsPage(0)))); Rows.Add(new Row(L.S("pad"), null, () => St.Push(new PadPage())));
             Rows.Add(new Row(L.S("saves"), null, () => St.Push(new SavesPage()))); Rows.Add(new Row(L.S("parts"), null, () => St.Push(new PartsPage()))); Rows.Add(new Row(L.S("extras"), null, () => St.Push(new ExtrasPage()))); Rows.Add(new Row(L.S("bench"), null, () => St.Push(new BenchPage())));
             Rows.Add(new Row(L.S("quit"), null, () => St.Quit()));
         }
         public override bool Hero { get { return true; } }
-        public override void Enter() { Fill(); base.Enter(); }
+        Action moved;
+        public override void Enter()
+        {
+            Fill(); base.Enter(); if (St.Still) return;
+            if (moved == null) { var d = Dispatcher; moved = () => d.BeginInvoke(new Action(() => { if (St.Page == this && St.News.State == NewState.Found && Rows.Count == 8) { int at = Sel; Fill(); Sel = at > 0 ? at + 1 : 0; St.Refresh(); } })); }
+            St.News.Changed -= moved; St.News.Changed += moved; St.News.LookToday();
+        }
+        public override void Leave() { if (moved != null) St.News.Changed -= moved; }
         public override void On(Nav n) { if (n == Nav.Back) { if (Sel == Rows.Count - 1) St.Quit(); else Select(Rows.Count - 1); } else base.On(n); }
         public override Hint[] Hints() { return new[] { new Hint(Btn.UpDown, L.S("h.move"), Nav.None), new Hint(Btn.Ok, L.S("h.ok"), Nav.Ok) }; }
         // the facts sit where the game shows the hero's progress
@@ -272,6 +279,8 @@ namespace Launcher
                 Rows.Add(Opt("aniso", "TEX_ANISO", "-1", new[] { "-1", "0", "4", "8", "16" }, new[] { "aniso.game", "aniso.bi", "4x", "8x", "16x" }));
                 Rows.Add(Opt("mips", "TEX_MIPS", "1", onoff, new[] { "on.mp", "off.mp" }));
                 Rows.Add(Opt("lod", "LOD_CLASS_SCALE", "1", new[] { "1", "1.5", "2" }, new[] { "lod.ps3", "x15", "2x" }));
+                Rows.Add(Opt("far", "LOD_LIGHT", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "far.1", "far.2", "far.3" }));
+                Rows.Add(Opt("crowd", "CROWD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "crowd.1", "crowd.2" }));
                 Rows.Add(Opt("blur", "DEPTH_BLUR", "1", new[] { "1", "2", "0" }, new[] { "blur.game", "blur.mod", "off.f" }));
                 Rows.Add(Opt("cars", "CAR_PARK_SCALE", "1", new[] { "1", "1.5", "2", "3" }, new[] { "lod.ps3", "x15", "2x", "3x" }));
             }
@@ -541,6 +550,7 @@ namespace Launcher
             Rows.Add(Opt("x.inv", "PAD_MOUSE_INVERT_Y", "0", new[] { "0", "1" }, new[] { "no", "yes" }));
             Rows.Add(new Row(L.S("x.troph"), () => L.S("x.troph.d"), () => St.Push(new TrophyPage())));
             Rows.Add(new Row(L.S("x.logs"), () => L.S("x.logs.d"), () => St.OpenFolder(Cfg.P.Logs)));
+            if (St.News.Can) { Rows.Add(new Row(L.S("u.title"), () => L.S("u.title.d"), () => St.Push(new UpdatePage()))); Step = 45; }
             if (Cfg.P.Packed) Rows.Add(new Row(L.S("x.verify"), () => L.S("x.verify.d"), () => St.Verify()));
             Rows.Add(new Row(L.S("x.reset"), () => L.S("x.reset.d"), () => St.Push(new AskPage(L.S("x.reset.q"), L.S("x.reset.d"), L.S("x.reset.yes"), () => { Cfg.Reset(); St.Pop(); Note = L.S("x.reset.ok"); St.Refresh(); }))));
         }
@@ -661,6 +671,7 @@ namespace Launcher
         public AskPage(string head, string text, string yes, Action go) { this.head = head; this.text = text; if (yes != null) { Rows.Add(new Row(yes, null, go)); Rows.Add(new Row(L.S("cancel"), null, () => St.Pop())); Sel = 1; } }
         /// <summary>One more choice, before the page is shown.</summary>
         public void Add(string label, Action go) { Rows.Add(new Row(label, null, go)); }
+        public void First() { Sel = 0; }
         public override bool Veil { get { return true; } }
         protected override void Build() { Size = 36; Step = 54; X = 640 - Rows.Max(r => GameFont.Width(r.Label, Size)) / 2; Y0 = 420; }
         protected override void Extra(DrawingContext dc)

@@ -25,7 +25,8 @@ The launcher's *Components* page opens the licence of each component before the 
 ## Never here
 
 inFamous, its code, art, sound and name belong to Sony Interactive Entertainment. The PS3 system software belongs to Sony. Nothing taken from either is in
-this repository. One thing comes close, and you should know about it: the scripts that patch the translated code quote short pieces of it to find their
-place. Our AVX2 versions of the game's character routines were written by studying their translation, so they are left out.
+this repository. Two things come close, and you should know about them: the scripts that patch the translated code quote short pieces of it to find their
+place; and `ice_*` and `vis_native.c` (in `scripts/reborn/reborn-local.patch`) do the same work as some routines of the game. We wrote those by hand after studying
+what the translated routines do; no code or data was copied. The one rare operation that is still the translated code (`vis_op10.inc`) is made on your PC.
 
 The launcher's paper-and-ink background is drawn by `make_art.py` from noise and simple shapes, and the banner by `make_banner.py` from those pictures.

@@ -2,8 +2,10 @@
 //   ProjectConduit.exe                      the menus
 //   ProjectConduit.exe --play               starts the game with the saved settings, without a window unless something goes wrong
 //   ProjectConduit.exe --dry-run            writes the command line and environment a start would use to logs\dry-run.txt
+//   ProjectConduit.exe --updates [get]      looks for a new version without a window, and downloads it; the answer goes to logs\updates.txt
 //   ProjectConduit.exe --get dlss,xess,fsr,mfg   downloads those components without a window; the result goes to logs\components.txt
 //   Project-Conduit-Setup.exe                (this exe with the project's files inside, make_setup.ps1) the installer, Installer.cs; --install <game> <folder> [dlss,xess,fsr,mfg|none]: without its window
+//   Project-Conduit-Setup.exe --update <folder|-> <game> <components> <launcher's folder>   a new version over an old one, started by the launcher's Updates page (Updates.cs)
 //   ... --dev                         the project's folders instead of the portable ones (work\, build\)
 //   ... --resolucao 1440 --fps 60 --janela --sem-limite --extra "K=V;K=V"      with --play / --dry-run: the same choices by hand
 //   Instalar ProjectConduit.exe             (this exe under that name, next to game\) the installer, Setup.cs; --para <folder>: without its window
@@ -37,7 +39,7 @@ namespace Launcher
         public string Resolution;                 // 720 1080 1440 1800 2160, null = saved / automatic
         public int Fps = -1;                      // -1 = saved / automatic, 0 = the monitor's rate
         public string Extra = "";                 // "K=V;K=V"
-        public string ShotPage, ShotFile, PadDemo, Lang, To, Get; public string[] Install;
+        public string ShotPage, ShotFile, PadDemo, Lang, To, Get, Updates; public string[] Install, Update;
         public int ShotW = 1920, ShotH = 1080;
 
         public static Options Parse(string[] a)
@@ -59,6 +61,8 @@ namespace Launcher
                     case "extra": o.Extra = next(); break;
                     case "para": o.To = next(); break;                  // the installer without its window: --para "D:\Games\inFamous"
                     case "install": { string g = next(), t = next(); o.Install = new[] { g, t, i + 1 < a.Length && !a[i + 1].StartsWith("-") ? next() : "" }; break; }      // Project-Conduit-Setup.exe without its window
+                    case "update": o.Update = new[] { next(), next(), next(), next() }; break;      // the installer started by the launcher (Updates.cs): folder it was built in or -, game, components, folder of the old ProjectConduit.exe
+                    case "updates": o.Updates = i + 1 < a.Length && !a[i + 1].StartsWith("-") ? next() : "look"; break;      // --updates [get]: looks for a new version (and downloads it) without a window; the answer goes to logs\updates.txt
                     case "get": o.Get = next(); break;                  // --get dlss,xess,fsr,mfg: downloads those components without a window
                     case "shot":
                         o.ShotPage = next(); o.ShotFile = next();
@@ -107,6 +111,12 @@ namespace Launcher
                     said.Add(string.Format("{0}: {1}{2}{3}", id, p.State, had ? ", was there" : ", " + clock.ElapsedMilliseconds + " ms", p.Error == null ? "" : ", " + p.Error)); good &= p.State == PartState.Fine;
                 }
                 Directory.CreateDirectory(paths.Logs); File.WriteAllLines(Path.Combine(paths.Logs, "components.txt"), said); return good ? 0 : 1;
+            }
+            if (o.Updates != null)
+            {
+                var u = new Updates(cfg); u.Look(); while (u.State == NewState.Looking) Thread.Sleep(50); string said = "version " + u.Here + ", newest " + u.New + ": " + u.State;
+                if (o.Updates == "get" && u.State == NewState.Found) { u.Get(() => { }); while (u.State == NewState.Getting) Thread.Sleep(50); said += ", then " + u.State; }
+                Directory.CreateDirectory(paths.Logs); File.WriteAllText(Path.Combine(paths.Logs, "updates.txt"), said + (u.Error == null ? "" : ": " + u.Error) + "\r\n"); return u.State == NewState.Offline || u.State == NewState.Failed ? 1 : 0;
             }
             if (o.DryRun)
             {

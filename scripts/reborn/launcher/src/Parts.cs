@@ -134,7 +134,7 @@ namespace Launcher
                 if (File.Exists(to)) { File.SetAttributes(to, FileAttributes.Normal); File.Delete(to); } File.Move(m.Key, to);
             }
         }
-        static void Fetch(string url, string to, long size, string hash, Action<int> step)
+        internal static void Fetch(string url, string to, long size, string hash, Action<int> step)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var q = (HttpWebRequest)WebRequest.Create(url); q.UserAgent = "curl/8"; q.Timeout = 30000; q.ReadWriteTimeout = 30000; q.AllowAutoRedirect = true; q.MaximumAutomaticRedirections = 5;
@@ -151,7 +151,7 @@ namespace Launcher
             }
         }
         static string Hex(byte[] b) { return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
-        static string HashOf(string p) { using (var h = new SHA256Cng()) using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan)) return Hex(h.ComputeHash(f)); }
+        internal static string HashOf(string p) { using (var h = new SHA256Cng()) using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan)) return Hex(h.ComputeHash(f)); }
 
         /// <summary>Takes its files away again; the settings that use it fall back by themselves (the engine looks for the file).</summary>
         public void Remove(Part p)

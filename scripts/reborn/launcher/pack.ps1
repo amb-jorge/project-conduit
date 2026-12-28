@@ -60,5 +60,9 @@ try {
         $h = & $hex $sha.ComputeHash($z); $z.Dispose(); if ($h -ne $v[3]) { throw "'$($v[4])' did not read back." }
     }
 } finally { $i.Dispose() }
-Move-Item -LiteralPath $tmp -Destination $Out -Force
+try { Move-Item -LiteralPath $tmp -Destination $Out -Force -ErrorAction Stop }
+catch {      # the old one is open: a running program can be renamed, not replaced
+    $was = "$Out.old"; Remove-Item -LiteralPath $was -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $was) { $was = "$Out.$([DateTime]::Now.Ticks).old" }
+    Move-Item -LiteralPath $Out -Destination $was -Force; Move-Item -LiteralPath $tmp -Destination $Out -Force
+}
 "{0}: {1} files, {2:N1} MB -> {3:N1} MB in {4:N0} s, id {5}" -f $Out, $files.Count, ($raw / 1MB), ((Get-Item -LiteralPath $Out).Length / 1MB), $clock.Elapsed.TotalSeconds, $id

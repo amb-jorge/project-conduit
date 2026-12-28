@@ -19,16 +19,18 @@ optimisations, a modern picture that you can switch on or off, a launcher and an
 
 - **Speed.** In the heaviest scene we know (the crowd at the bridge in "The Escape"), a laptop with integrated Arc graphics went from 44 to about
   74 frames per second at 720p, and a Ryzen 9 5900X with an RTX 3070 from about 75 to about 100 at 1440p, without generated frames.
-  Those engines used recordings of our own games and two routines that are too close to the game's own to be published. What you build is slower:
-  part of the gap closes with [your own recording](docs/BUILDING.md#more-speed-a-profile-from-your-own-pc).
+  Those engines used recordings of our own games, which cannot be shared, so what you build was slower than that. **Version 0.2.0 made up for it:
+  what `setup.ps1` builds went from 79 to 134 on that desktop, in the same scene.** A little more comes from [your own recording](docs/BUILDING.md#more-speed-a-profile-from-your-own-pc).
   [docs/OPTIMIZATIONS.md](docs/OPTIMIZATIONS.md) lists every change, what it gave and what did not work.
 - **DLSS, XeSS and FSR**, with frame generation (2x to 4x), on NVIDIA, Intel and AMD cards. They are downloaded from their makers, never included.
 - **A Remaster look**, one switch from *Original* to *Remaster*: new light and colours, wet streets, relief and gloss on materials, soft and
   finer sun shadows, no PS3 haze, and optional HD textures made on your PC from your own game. See [docs/VISUALS.md](docs/VISUALS.md).
 - **Controllers without extra programs**: DualShock 4, DualSense, Xbox and Switch Pro by USB or Bluetooth, with vibration, motion sensors, light
   bar and the right button icons. Keyboard and mouse work too.
+- **Lighter options** for weaker processors: less detail far away, fewer people and cars. Off by default, they change at once.
 - **Screens**: 720p to 4K, real 16:10 (more picture, no bars), high refresh rates, handhelds.
 - **Every language on your disc**, chosen in the launcher or in the game.
+- **Updates from the launcher**: it says when there is a new version and installs it with one choice. Saved games and settings stay, and you can go back.
 - **A launcher in the game's own style** with graphics, controller test, save backups, trophies, a performance test and a page that downloads and
   checks the components.
 
@@ -53,7 +55,7 @@ Or without the installer, from a copy of this repository:
 powershell -ExecutionPolicy Bypass -File setup.ps1 -Game "D:\Dumps\inFamous"
 ```
 
-It can be stopped and started again. [docs/BUILDING.md](docs/BUILDING.md) explains each step, updates and problems.
+It can be stopped and started again. Later versions come through the launcher: *Extras > Updates*. [docs/BUILDING.md](docs/BUILDING.md) explains each step, updates and problems.
 
 ## First start
 
@@ -72,13 +74,14 @@ It can be stopped and started again. [docs/BUILDING.md](docs/BUILDING.md) explai
 | [VISUALS](docs/VISUALS.md) | the Remaster look: what each part does |
 | [TEXTURES](docs/TEXTURES.md) | making the HD textures from your own game |
 | [TOOLS](docs/TOOLS.md) | the scripts used to measure, profile and test |
+| [CHANGELOG](CHANGELOG.md) | what is new |
 | [THIRD-PARTY](THIRD-PARTY.md) | whose work this uses, and under which terms |
 
 ## State
 
 It was tested in the open city, at the bridge and in a few missions of the first island, not through the whole game. Known limits:
 
-- 120 fps without frame generation is reached in the city on the desktop PC, not yet at the bridge.
+- Version 0.2.0 was measured at the bridge on the desktop only. Its long run, fights, missions and interiors have not been checked yet.
 - Tested on two PCs: Ryzen 9 5900X + GeForce RTX 3070, and Core Ultra 9 185H + its integrated Arc graphics. AMD cards have not been tried.
 - The Remaster look has not been checked in interiors, at night or in cutscenes.
 - NVIDIA's frame generation through MFG-Unlocker has not been measured here.

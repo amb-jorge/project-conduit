@@ -29,6 +29,13 @@ $note = [IO.File]::ReadAllText("$PSScriptRoot\LEIA-ME.txt"); $third = [IO.File]:
 if ($NoMfg) { $note = $note -replace '(?s)  "DLSS 2x/3x/4x \(mod\)".*?sem ela\.\r?\n', ''; $third = $third -replace '(?s)\s*MFG-Unlocker [\d.]+ by dashdogy.*$', "`n"
   if ("$note$third" -match "MFG") { throw "the notes still mention the mod" } }
 [IO.File]::WriteAllText("$pay\LEIA-ME.txt", $note); [IO.File]::WriteAllText("$pay\THIRD-PARTY.txt", $third)
+# for the launcher's Updates page (src\Updates.cs): which version this is, where new ones are, and the folder to build them in
+if (Test-Path "$R\VERSION") {
+  Copy-Item "$R\VERSION" "$pay\version.txt"
+  $from = if (Test-Path "$R\updates.txt") { "$(Get-Content "$R\updates.txt" -TotalCount 1)".Trim() } elseif ((Test-Path "$R\.git") -and (Get-Command git -ErrorAction SilentlyContinue)) { "$(git -C $R config --get remote.origin.url)" -replace '^(https://github\.com/|git@github\.com:)', '' -replace '\.git$', '' }
+  if ($from -match '^[\w.-]+/[\w.-]+$') { [IO.File]::WriteAllText("$pay\updates.txt", $from) }
+  if (Test-Path "$R\setup.ps1") { [IO.File]::WriteAllText("$pay\source.txt", $R) }
+}
 # compiled shaders (DXBC, the same on every GPU): the first minutes on the other PC do not stutter while they compile
 if (-not $Shaders) { $Shaders = "$R\build\reborn_run\shadercache" }
 Get-ChildItem $Shaders -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq ".cso" -or $_.Name -eq "shcpack.bin" } | Copy-Item -Destination "$pay\cache\shadercache"

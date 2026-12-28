@@ -19,9 +19,13 @@ numbers below are the same ones.
 | Laptop, bridge, 720p, no limit (rounds 7 to 12) | 44.0 | 73.5 and 75.1 |
 | Desktop, bridge, 1440p, engine of round 14 against round 17, two pairs | 80.7 and 79.1 | 106.5 and 97.6 |
 | the same, slowest 1 % of frames | 45.5 and 43.7 | 55.9 and 49.2 |
+| Desktop, bridge, 1440p, engine of round 22 against round 23, three runs each in turns, PC idle | 142 | 152 |
+| **What `setup.ps1` builds**: version 0.1.0 (3 runs) against 0.2.0 (3 runs), desktop, bridge, 1440p, no upscaler | 76, 80, 82 | 130, 134, 139 |
+| the same, slowest 1 % of frames | 51, 54, 56 | 83, 84, 82 |
 
-**The goal of a steady 120 at the bridge without frame generation is not reached.** Three chains each need about 10 ms there: the thread that reads the
-game's graphics commands, the seven lanes of the character jobs, and the game's main thread. Shortening only one of them does not raise the frame rate.
+The last lines were measured on an idle PC and with another method than the ones above them: do not compare the two. An average of 120 at the bridge without
+frame generation is reached now, the slowest moments are still below it. Three chains each need about 6.5 ms there: the thread that reads the game's
+graphics commands, the seven lanes of the character jobs, and the game's main thread. Shortening only one of them does not raise the frame rate.
 
 ## Translated code (the game's own programs)
 
@@ -31,14 +35,18 @@ game's graphics commands, the seven lanes of the character jobs, and the game's 
 | Vector registers of the PPU kept in local variables (`PORT_PPU_VR=ALL`), together with a new profile | laptop city 78.2 to 86.7 | build option |
 | **Dead register writes** of the SPU code removed: each translated block stored every register it had changed; a whole-module liveness analysis drops 58,460 of 168,325 stores | laptop city 96.7 to 101.6; a checking build (`--check`) gave one harmless warning | `spu_deadregs.py` |
 | **Hot SPU loops as one function** instead of one per block (2.8 million jumps a frame before) | desktop bridge 82.8 to 90.1; exact over 43 million entries. Needs a [recording](BUILDING.md#more-speed-a-profile-from-your-own-pc) of your own game | `spu_region.py`, `spu_rgn.h` |
-| **Character meshes in AVX2**: triangle culling 72 to 17 cycles each, vertex transform 33 to 9 | desktop bridge 75.1 to 84.2. Culling is exact, the transform differs by less than 2e-7 | not in this repository, see below |
-| The rest of the character jobs (skinning, clearing, command building) in AVX2 | bridge +4.2 %, exact byte for byte | not in this repository, see below |
+| **Character meshes in AVX2**: triangle culling 72 to 17 cycles each, vertex transform 33 to 9 | desktop bridge 75.1 to 84.2. Culling is exact, the transform differs by less than 2e-7 | `ice_native.c`, `ICE_NATIVE` |
+| The rest of the character jobs (skinning, clearing, command building) in AVX2 | bridge +4.2 %, exact byte for byte | `ice_skin.h`, `ice_more.h`, `ice_cmds.h` |
 | **PPU registers that nobody reads are not saved** at each call; the analysis follows the whole program | about 2 % of frame time; the checking build found 0 errors | `ppu_abi.py`, `ppu_opd.py` |
 | Reciprocal square root on four lanes at once | exact for all 2^32 inputs | `spu_helpers.h`, `frsqest_test.c` |
 | Shorter memory access and jump tables in all PPU code; whole-vector SPU registers | 87.9 against 92.8 in a single run: **not proven** | `PORT_PPU_MEMLEAN_EVERY`, `PORT_PPU_SWTAB`, `spu_vregs.py` |
+| **The SPU job manager as three functions** instead of 187 (main loop, interrupt, services), and the blocks of eight job modules put together the same way: calls and returns become jumps, registers stay in registers | desktop bridge, 12 cores: 134 to 141 fps; held to 6 cores 87 to 97, to 4 cores 65 to 72. Exact: 32 million stretches and 10 billion instructions against the SPU interpreter, 0 different | `spu_fuse.py`, `SPU_FUSE` |
+| Condition register written back by fields, not as a whole, at every call; vector stores no longer pass through the stack | with a new profile -4 % frame time at the bridge; the program is 1.5 MB smaller | `PORT_PPU_CRF`, `patch_stvx.py` |
+| **Twelve functions the translator had left out** of the small loadable SPU programs: they ran in the interpreter | passages through the interpreter 250,000 to 50,000 in 10 s; no gain in fps proven | `plug_entries.py` |
+| **What is visible, as native code**: reads the scene's programs where they lie | square 106.4 to 119.3, bridge 121.4 to 124.2 fps; 75 million objects compared, 0 different | `vis_native.c`, `VIS_NATIVE` |
 
-*Not in this repository*: those two do the work of the game's own character routines and were written by studying them, so we do not publish them. Without
-them the engine runs the translated routines; everything else in these lists is here.
+`ice_*` and `vis_native.c` (since 0.2.0) do the work of routines of the game. We wrote them by hand after studying what those do; they hold no code or data of the
+game, and with `ICE_NATIVE=0` and `VIS_NATIVE=0` the translated routines run instead.
 
 ## Frames that overlap
 
@@ -46,11 +54,19 @@ them the engine runs the translated routines; everything else in these lists is 
 |---|---|---|
 | The next frame is simulated while the last mesh jobs finish. Checked: no simulation step touches a byte that those jobs still read (40 frames) | laptop bridge 20.11 to 16.25 ms | `OVERLAP` |
 | The first simulation steps also run while the visibility jobs work | starts early in about 98 % of the frames; the gain was not measurable while walking | `VIEW_OVERLAP` |
+| The characters' animation lists are built by two helper threads; the main thread still decides and hands over everything | -0.12 ms per frame with 12 cores, -0.27 with 6, -0.43 with 4; 53,000 lists compared, 0 different | `ANIM_PAR` |
 | The drawing thread hands in frame N before the card has finished N-1 | laptop walking 50 to 58, bridge at 1200p 40 to 62; desktop with Remaster 71.9 to 88.6. Automatic: only when the card is the one behind | `RF_OVERLAP` |
 | The far sun-shadow map (3,227 of 8,921 draws) is kept, shifted with the camera and renewed one third per frame | desktop city 84.2 to 91.6 with Remaster, 83.0 to 88.2 without | `SHADOW_FAR` |
 
 The automatic `RF_OVERLAP` first caused a *device hung* error in 4 of 5 starts: its fence did not know about the frame before the first overlapped one. Fixed;
 0 in 18 starts since.
+
+## Less to do (options, off by default)
+
+| Option | Result | Switch |
+|---|---|---|
+| **Far Detail**: distant things in the sun's shadow maps, and distant people and cars, take their plain form earlier; *Light* and *Lighter* do it for far buildings in the picture too. What is near keeps its detail | square 119.3 fps, 134.6 with *Lighter Shadows*, 151.9 with *Light*; bridge 124.2, 130.8 and 134.9 | `LOD_LIGHT` |
+| **People and Traffic**: 60 % or 35 % of the game's own maximum | square 137.8 to 157.6 fps with *Fewer*. The crowd of a mission does not depend on it | `CROWD` |
 
 ## Threads and cores
 
@@ -70,6 +86,8 @@ The automatic `RF_OVERLAP` first caused a *device hung* error in 4 of 5 starts: 
 |---|---|---|
 | The viewport constants were **read back from write-combined memory**, 8 uncached reads per draw | an upscaler at the bridge no longer costs 16 fps: 59.8 to 85.8 | |
 | Command walk: fragment program table, 16-bit index lists, earlier prefetch, fewer wake-ups, unhandled methods skipped | 10.74 to 9.59 ms, 89.6 to 93.7 fps; 212 million comparisons, 0 errors | `WALK_OPT` |
+| **The packets a frame is made of in one short loop** (about 150,000 at the bridge: constants, textures, vertex arrays, programs, draws), and work repeated for every draw done once | -0.46 and -0.2 ms per frame; 485 million comparisons and 14 million commands, 0 different | `WALK_OPT` |
+| Batches of 24 to 63 vertices go to the helper threads too | -0.17 ms on the drawing thread | `VTX_ASYNC_MIN` |
 | Shortcuts for common GCM packets | -0.27 ms | `GCM_INDEX_SETUP`, `GCM_STATE_PACKET`, `GCM_STATE_PACKET2` |
 | Textures that have not changed for 8 frames are checked one eighth at a time | bridge 111.0 to 115.1 | `TEX_SUB` |
 | Vertices that always change are not compared any more | -0.17 ms on the drawing thread, not visible in fps | `VC_CHG` |
@@ -87,6 +105,15 @@ The frame counter can mislead: at 59 fps only 91 to 94 % of the screen's refresh
 - VSync with at most two waiting frames (`PRESENT_LATENCY`): refreshes with a new picture 91 to 98 %. It costs about 10 ms of delay on the controls.
 - `SCREEN_HZ=max` runs the monitor at its highest rate only while the game is open.
 - Frame generation, desktop, DLSS Quality with XeSS 2x: about 83 drawn and **165 shown** at the bridge, 111 and **221 to 223** in the city.
+
+## A mistake in our own measurements
+
+Until round 22 we simulated processors with 6 and 4 cores by changing the affinity of the running game. Windows then drops the cores the game has reserved for
+its main, graphics, render and sound threads, and giving all cores back does not restore them: the same scene goes from 7.7 to 9.8 ms. The game now *starts* with
+the limit (`BENCH_AFF`), and the numbers above were taken again. And: an engine whose profile was recorded with the new code runs the **old** code badly,
+so switching a change on and off inside one engine makes it look better than it is. The real gain is engine against engine.
+
+One busy program on another core costs up to 11 %: Windows puts it on the twin of the main thread's core. Close what you do not need.
 
 ## Building
 
@@ -110,7 +137,9 @@ minutes on a 5900X.
 | `TPAUSE` while waiting | 65.8 against 61.6 with a larger spread than that: not proven, left on |
 | Two presentation buffers | 50 fps instead of 60 |
 | Keeping an NVIDIA card at high clocks from inside the game (Reflex boost, an idle compute queue, a CUDA context) | no effect or slower; see [SETTINGS](SETTINGS.md#nvidia-the-card-runs-slowly) |
-| Leaving out far shadows on the game's side | at most +3 %, and fragile |
+| Leaving out far shadows on the game's side | at most +3 %, and fragile; tried again in the visibility job: nothing measurable |
+| A helper that checks vertices ahead on another core | 3,000 of 5,000 batches a frame came checked, the frame was 0.10 ms slower |
+| Another core for the main thread, or a guard thread on its twin | nothing without other programs running, 0.6 to 0.8 ms worse with the guard |
 
 ## Corrections made on the way
 
@@ -122,5 +151,4 @@ minutes on a 5900X.
 
 ## Next
 
-The visibility job as native code (`jobmod_50f371dc382d_e3D90`), the main thread's far-shadow lists (`func_003E0400`), and the recording of vertex programs
-(`vp_record_cb`).
+The main thread's lists (`func_003E0400`), large memory pages, and the places where the SPU modules still fall back to the interpreter.

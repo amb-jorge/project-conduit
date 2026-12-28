@@ -22,6 +22,7 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 | VSync | `PRESENT_VSYNC` | `1`, `0`; always off with frame generation |
 | Game Language | `PS3_LANG` | `english` (default), `british`, `portuguese`, `spanish`, `french`, `german`, `italian`, `dutch`, `polish`, `russian`, `korean`, `chinese_t`; the menus list those on your disc |
 | Language of these menus | `LAUNCHER_LANG` | `en` (default), `pt` |
+| Look by itself (*Extras > Updates*) | `UPDATE_AUTO` | `1`, `0`: look for a new version once a day |
 
 Upscaling and frame generation count from the next start of the game.
 
@@ -42,6 +43,8 @@ Upscaling and frame generation count from the next start of the game.
 | Texture Filtering | `TEX_ANISO` | `-1` as the game, `0` bilinear, `4`, `8`, `16` |
 | Mipmaps | `TEX_MIPS` | `1`, `0` |
 | Detail Distance | `LOD_CLASS_SCALE` | `1` PS3, `1.5`, `2`: costs processor time |
+| Far Detail | `LOD_LIGHT` | `0` Original, `1` Lighter Shadows, `2` Light, `3` Lighter: distant things take their plain form earlier, for more fps. Changes at once |
+| People and Traffic | `CROWD` | `0` Original, `1` Fewer (60 %), `2` Few (35 %). Changes at once |
 | Distance Blur | `DEPTH_BLUR` | `1` as the game, `2` moderate, `0` off |
 | Parked Cars | `CAR_PARK_SCALE` | `1` PS3, `1.5`, `2`, `3` |
 
@@ -91,8 +94,13 @@ run, which is the only fair way to compare on a laptop.
 | `RF_OVERLAP`, `SHZ_LAZY`, `RES_DYN` (`ab`), `VC_UMA` | graphics card and drawing thread overlap, unused depth clears, dynamic size, integrated graphics |
 | `SPURS_LANES`, `SPURS_ECORE_LANES`, `CCD_AWARE`, `POWER_SHARE`, `AUDIO_ECORE` | where threads run |
 | `SPU_RGN` | whole-function SPU loops |
+| `ICE_NATIVE`, `VIS_NATIVE` | the character meshes and the choice of what is drawn as native code; `check` compares them with the translated routines (slow) |
+| `SPU_FUSE` | the job manager and eight job modules as whole functions: `15` all (default), a sum of 1 interrupt, 2 main loop, 4 services, 8 modules |
+| `ANIM_PAR` | helper threads for the characters' animation lists: `2` (default), `0` off, `check` compares |
+| `VTX_ASYNC_MIN` | the smallest vertex batch that goes to the helper threads, `24` |
 | `WALK_OPT`, `TEX_SUB`, `VC_CHG`, `COH_BUCKET`, `GCM_STATE_PACKET` | command list, texture and vertex checks, reservations |
 | `VBLANK_HZ`, `PRESENT_LATENCY`, `OUT_SCALE` | pace, frames waiting, our own upscaler |
+| `SPU_SMC_STAT=1`, `CROWD_STATS=1`, `ANIM_PAR_STATS=1` | where SPU code still runs in the interpreter, people and cars, animation lists |
 | `PERF=1`, `GPUPROF=2` or `3`, `SHOWN_STAT=1`, `MAINSTEPS=1` | measurements, written to the log |
 | `PROMPTS_HD`, `MOVIE_EDGE` | HD button icons, fix for the edge of films |
 

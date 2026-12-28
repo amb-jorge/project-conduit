@@ -58,7 +58,15 @@ yours. Saves are in `dist\saves`, or in the inFAMOUSreborn install if that is wh
 
 ## Updating
 
-Run the new installer on the same folder, or `git pull` and run `setup.ps1` again. Saves and settings stay. If you changed something in `reborn\`
+![Updates in the launcher](img/updates.png)
+
+**From the launcher** (since 0.2.0): once a day, when it opens, it asks the project's page on GitHub for the latest version, and shows *Update to ...* in the
+main menu if there is one. *Extras > Updates* looks at once, turns the daily look off, and can go back to the version before. Nothing about your PC is sent.
+An update downloads the new installer (7 MB), checks it against the SHA-256 that GitHub gives, and builds the new version in the folder of the old one with the
+same game and components. What did not change is not built again. The old program stays in use until the new one is finished, and is then kept as
+`ProjectConduit.before.exe`. While this project's page is private, the launcher asks through GitHub's own program (`gh`), if you are signed in there.
+
+**By hand:** run the new installer on the same folder, or `git pull` and run `setup.ps1` again. Saves and settings stay. If you changed something in `reborn\`
 yourself, it is saved to `work\reborn-before-update.patch` before the update puts the new version in place.
 
 ## More speed: a profile from your own PC
@@ -100,6 +108,10 @@ powershell -ExecutionPolicy Bypass -File scripts\reborn\launcher\make_setup.ps1
 
 makes `dist-setup\Project-Conduit-Setup.exe`: the launcher program with this repository's files inside. It refuses to pack anything that is not text or one of the
 launcher's own drawings. `Project-Conduit-Setup.exe --install <game> <folder> [components]` runs it without a window.
+
+**A new version:** change `VERSION` and `CHANGELOG.md`, make the installer, and publish a GitHub release with the tag `v<version>` that has
+`Project-Conduit-Setup.exe` attached. Every launcher finds it from there: it reads the tag, the text and the file's SHA-256 from the release. To try it first,
+set `LAUNCHER_UPDATE_URL` to an address that answers like `releases/latest`.
 
 ## Problems
 

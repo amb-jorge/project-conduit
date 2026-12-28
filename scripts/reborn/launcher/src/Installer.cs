@@ -53,6 +53,33 @@ namespace Launcher
             Run(w => { why = w; e.Set(); }); e.WaitOne(); try { File.AppendAllText(To + @"\work\setup\setup.log", why == null ? "installer: ready\r\n" : "installer: " + why + "\r\n"); } catch (Exception) { } return why == null ? 0 : 1;
         }
         bool quiet;
+        // ---- a new version over an old one (Updates.cs)
+        public bool Updating; string home;
+        /// <summary>The folder it was built in ("-": not known, the player chooses), the game, the components, the folder of the ProjectConduit.exe to replace.</summary>
+        public bool Update(string[] a)
+        {
+            Updating = true; Desktop = false; bool known = a[0] != "-" && File.Exists(a[0] + @"\setup.ps1"); if (known) To = a[0]; if (HasGame(a[1])) Game = a[1]; home = Directory.Exists(a[3]) ? a[3].TrimEnd('\\') : null;
+            Chosen.Clear(); foreach (string p in a[2].Split(',')) if (Parts.Find(p) != null) Chosen.Add(p); return known && Game != "";
+        }
+        public string Home { get { return home ?? To + @"\dist"; } }
+        const string Exe = @"\ProjectConduit.exe", Before = @"\ProjectConduit.before.exe";
+        /// <summary>The old program is kept beside the new one: the Updates page can put it back.</summary>
+        void Keep() { if (File.Exists(Home + Exe)) File.Copy(Home + Exe, Home + Before + ".tmp", true); }
+        void Replace()
+        {
+            string made = To + @"\dist" + Exe, at = Home + Exe, tmp = Home + Before + ".tmp";
+            if (!string.Equals(made, at, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(made, at + ".new", true); if (File.Exists(at)) { string old = at + ".old"; try { File.Delete(old); } catch (Exception) { old = at + "." + DateTime.Now.Ticks + ".old"; } File.Move(at, old); try { File.Delete(old); } catch (Exception) { } } File.Move(at + ".new", at);      // one that runs can be renamed, not deleted
+            }
+            if (File.Exists(tmp)) { File.Delete(Home + Before); File.Move(tmp, Home + Before); }
+        }
+        /// <summary>A copy that is a git clone gets the new files by git, so that it stays a clean one; if that does not work they are written over it all the same.</summary>
+        void Pull()
+        {
+            if (!Directory.Exists(To + @"\.git")) return;
+            try { var i = new ProcessStartInfo("git", "-C " + Q(To) + " pull --ff-only --quiet") { UseShellExecute = false, CreateNoWindow = true }; i.EnvironmentVariables["Path"] = NewPath(); i.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0"; using (var p = Process.Start(i)) { Leash.Hold(p); if (!p.WaitForExit(120000)) p.Kill(); } } catch (Exception) { }
+        }
         public string Components { get { string s = string.Join(",", Parts.All.Where(p => Chosen.Contains(p.Id)).Select(p => p.Id)); return s == "" ? "none" : s; } }
         /// <summary>Why the chosen folder cannot be used, or null.</summary>
         public string Folder()
@@ -71,7 +98,7 @@ namespace Launcher
         // ---- running setup.ps1
         static string Q(string s) { return "\"" + (s.EndsWith("\\") ? s + "\\" : s) + "\""; }
         /// <summary>The PATH as Windows has it now: tools installed a moment ago are not in ours.</summary>
-        static string NewPath()
+        internal static string NewPath()
         {
             var l = new List<string>(); foreach (string p in new[] { Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine), Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User), Environment.GetEnvironmentVariable("Path") })
                 if (p != null) foreach (string x in Environment.ExpandEnvironmentVariables(p).Split(';')) if (x.Trim() != "" && !l.Contains(x, StringComparer.OrdinalIgnoreCase)) l.Add(x);
@@ -112,12 +139,12 @@ namespace Launcher
                 string why = null; var fail = new List<string>(); SetThreadExecutionState(0x80000003); var tick = new Timer(_ => Peek(), null, 1000, 1000);
                 try
                 {
-                    motor.Extract(To); Directory.CreateDirectory(To + @"\work\setup"); try { if (File.Exists(buildLog)) File.Delete(buildLog); } catch (Exception) { }
+                    if (Updating) { Keep(); Pull(); } motor.Extract(To); Directory.CreateDirectory(To + @"\work\setup"); try { if (File.Exists(buildLog)) File.Delete(buildLog); } catch (Exception) { }
                     using (var log = new StreamWriter(To + @"\work\setup\setup.log", false, new UTF8Encoding(false)) { AutoFlush = true })
                         using (child = Start(To + @"\setup.ps1", "-Game " + Q(Game) + " -Components " + Components, l => { log.WriteLine(l); Hear(l, fail); }))
                         { child.WaitForExit(); if (child.ExitCode != 0) why = fail.Count > 0 ? string.Join(" ", fail) : L.F("b.code", child.ExitCode); }
                     if (stopped) why = ""; else if (why == null && !File.Exists(To + @"\dist\ProjectConduit.exe")) why = L.F("b.code", 0);
-                    if (why == null) After();
+                    if (why == null) { After(); if (Updating) Replace(); }
                 }
                 catch (Exception e) { var t = Trouble.From(e, To); why = t != null ? t.Head + ". " + t.Advice : e.Message; }
                 finally { tick.Dispose(); SetThreadExecutionState(0x80000000); Running = false; child = null; }
@@ -127,7 +154,7 @@ namespace Launcher
         void After()
         {
             if (L.Lang != "en" && !File.Exists(To + @"\dist\cache\launcher.ini")) { Directory.CreateDirectory(To + @"\dist\cache"); File.WriteAllText(To + @"\dist\cache\launcher.ini", "LAUNCHER_LANG=" + L.Lang + "\r\n"); }
-            if (quiet) return;
+            if (quiet || Updating) return;
             Setup.Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs), To + @"\dist"); if (Desktop) Setup.Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), To + @"\dist");
         }
         void Hear(string l, List<string> fail)
@@ -345,7 +372,7 @@ namespace Launcher
             this.b = b; Add(L.S("b.open"), Open); Add(L.S("quit"), () => St.Quit()); Sel = 0;
         }
         public override string Title { get { return L.S("b.title"); } }
-        void Open() { string d = b.To + @"\dist"; try { Process.Start(new ProcessStartInfo(d + @"\ProjectConduit.exe") { WorkingDirectory = d, UseShellExecute = true }); St.Quit(); } catch (Exception) { St.OpenFolder(d); } }
+        void Open() { string d = b.Updating ? b.Home : b.To + @"\dist"; try { Process.Start(new ProcessStartInfo(d + @"\ProjectConduit.exe") { WorkingDirectory = d, UseShellExecute = true }); St.Quit(); } catch (Exception) { St.OpenFolder(d); } }
         public override void On(Nav n) { if (n != Nav.Back) base.On(n); }
         public override Hint[] Hints() { return base.Hints().Where(h => h.Does != Nav.Back).ToArray(); }
     }

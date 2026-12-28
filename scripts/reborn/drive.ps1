@@ -31,6 +31,9 @@ switch ($Cmd) {
     foreach ($k in $vars.Keys) { $v = $vars[$k]; if ($v -eq "-") { $v = $null }; [Environment]::SetEnvironmentVariable($k, $v) }
     Get-Process inFamousRecomp -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" } | Stop-Process -Force   # one bench game at a time; never a game started from somewhere else
     $cwd = "$root\build\reborn_run"
+    # BENCH_AFF=0xFFF: a machine with fewer cores. The game inherits it from this process and so sees it from its first line; set on a running game it wipes the
+    # core reservations of the main and graphics threads for good (Ronda 23: 7.7 ms became 9.8 with all the cores back)
+    if ($env:BENCH_AFF) { (Get-Process -Id $PID).ProcessorAffinity = [IntPtr][int64]$env:BENCH_AFF }
     $p = Start-Process -FilePath "$root\reborn\infamous-recomp\$Build\inFamousRecomp.exe" -ArgumentList "`"$Game\PS3_GAME\USRDIR\EBOOT.elf`"" -WorkingDirectory $cwd `
       -RedirectStandardOutput "$root\build\$Name.out.txt" -RedirectStandardError "$root\build\$Name.err.txt" -PassThru -NoNewWindow
     Set-Content "$root\build\$Name.pid" $p.Id; $p.WaitForExit(); "game ended, code $($p.ExitCode)" }

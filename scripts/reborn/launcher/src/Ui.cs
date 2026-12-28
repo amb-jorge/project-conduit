@@ -54,6 +54,7 @@ namespace Launcher
     sealed class Stage : FrameworkElement
     {
         public const double W = 1280, H = 720;
+        Updates news; public Updates News { get { return news ?? (news = new Updates(Cfg)); } }      // made when first asked for: before that the engine's files may still be packed
         public readonly Config Cfg; public readonly bool Still;       // Still: no motion (--shot)
         public Family Input = Family.Keyboard; public IList<PadState> Pads = new PadState[0]; public PadService Service;
         public Action Quit = () => { }, Play = () => { }, Bench = () => { }, Verify = () => { };
@@ -227,7 +228,7 @@ namespace Launcher
             pads.Changed += () => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(PadInput));
             if (builder != null)
             {
-                Title = "Project Conduit Setup"; st.Push(new SetupPage(builder));
+                Title = "Project Conduit Setup"; if (o.Update != null && builder.Update(o.Update)) st.Push(new WorkPage(builder)); else st.Push(new SetupPage(builder));
                 Closing += (s, e) => { if (!builder.Running) return; e.Cancel = true; if (!(st.Page is AskPage)) st.Do(Nav.Back, st.Input); };      // asks first
             }
             else if (o.Setup) st.Push(new InstallPage()); else if (prepare) Prepare(); else st.Push(new MainPage());
@@ -499,6 +500,7 @@ namespace Launcher
                 case "descarregar": foreach (var x in c.Parts.All) c.Parts.Look(x); { var p = c.Parts.Find("xess"); p.State = PartState.Busy; p.Done = 0.43; p = c.Parts.Find("mfg"); p.State = PartState.Missing; p.Error = L.S("k.net"); return new PartsPage(); }
                 case "componente": { var p = c.Parts.Find(n.Split(':').Length > 2 ? n.Split(':')[2] : "dlss"); c.Parts.Look(p); return new PartPage(p, c.Parts.Lacking(p), x => { }, p.State == PartState.Fine ? () => { } : (Action)null); }
                 case "extras": return new ExtrasPage();
+                case "atualizar": st.News.Demo(n.Contains(":") ? n.Split(':')[1] : "found"); return new UpdatePage();
                 case "trofeus": return new TrophyPage();
                 case "teste": return new BenchPage();
                 case "erro": return new MessagePage(L.S("m.crash"), L.F("m.crash.d", "0xC0000005", L.F("min", 12)), new List<string> { c.P.Logs + "\\jogo_20261224_101500.err.txt" }, L.S("m.crash.e"), c.P.Logs);

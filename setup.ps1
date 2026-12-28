@@ -95,8 +95,9 @@ if (Todo 'upstream' $k) {
   else {      # an update: back to the original first; what was there stays in work\ as a patch
     git -C "$R\reborn" diff HEAD --output="$R\work\reborn-before-update.patch"
     Run 'git reset' { git -C "$R\reborn" reset --hard --quiet }
-    Run 'git clean' { git -C "$R\reborn" clean -fdq @($theirs | ForEach-Object { '-e'; "/$_/" }) }
-    git -C "$R\reborn" cat-file -e "$Commit^{commit}" 2>$null; if ($LASTEXITCODE) { Run 'git fetch' { git -C "$R\reborn" fetch --quiet origin } }
+    Run 'git clean' { git -C "$R\reborn" clean -fdq -e '/Infamous*' @($theirs | ForEach-Object { '-e'; "/$_/" }) }      # Infamous*: a link to the game itself, never to be looked into
+    $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $has = git -C "$R\reborn" cat-file -t $Commit 2>$null; $ErrorActionPreference = $e      # (no braces for git here, and what it says on the error stream must not stop the script)
+    if ($has -ne 'commit') { Run 'git fetch' { git -C "$R\reborn" fetch --quiet origin } }
   }
   Run 'git checkout' { git -C "$R\reborn" checkout --quiet $Commit }
   Run 'git apply' { git -C "$R\reborn" apply --whitespace=nowarn "$S\reborn-local.patch" }
@@ -133,7 +134,7 @@ $Py = "$R\.venv\Scripts\python.exe"; $env:RB_PYTHON = $Py; $env:PYTHONUTF8 = '1'
 
 # ---------------------------------------------------------------- the game's code, made from your EBOOT
 $hops = "$R\work\hops.json", "$R\work\consts.json"      # recorded from your own game: docs\BUILDING.md
-$k = Key (@("$S\prepare_reborn.py", "$S\patch_*.py", "$S\spu_deadregs.py", "$S\spu_region.py", "$S\spu_vregs.py") + $hops)
+$k = Key (@("$S\prepare_reborn.py", "$S\patch_*.py", "$S\spu_deadregs.py", "$S\spu_region.py", "$S\spu_vregs.py", "$S\plug_entries.py", "$S\spu_fuse.py") + $hops)
 if (Todo 'code' $k) {
   Say 'code' 'Translating the game''s code (1 to 10 minutes)'
   Run 'prepare_reborn.py' { & $Py "$S\prepare_reborn.py" --elf $elf --python $Py --jobs $Jobs --regen }
@@ -141,13 +142,16 @@ if (Todo 'code' $k) {
 }
 if (Todo 'patches' $k) {
   Say 'patches' 'Optimising the translated code'
-  foreach ($p in @('patch_mainloop.py'), @('patch_ctr64.py'), @('patch_aspect.py'), @('spu_deadregs.py', "$R\reborn\infamous-recomp\spu")) { $a = @("$S\$($p[0])") + @($p | Select-Object -Skip 1); Run $p[0] { & $Py @a | Select-Object -Last 1 } }
+  foreach ($p in @('patch_mainloop.py'), @('patch_ctr64.py'), @('patch_aspect.py'), @('patch_stvx.py'), @('patch_anim.py'), @('spu_deadregs.py', "$R\reborn\infamous-recomp\spu")) { $a = @("$S\$($p[0])") + @($p | Select-Object -Skip 1); Run $p[0] { & $Py @a | Select-Object -Last 1 } }
   if (Test-Path $hops[0]) {
     $a = @("$S\spu_region.py", $hops[0], '--mod', 'jobmod_2e6aac'); if (Test-Path $hops[1]) { $a += '--const', $hops[1] }
     Run 'spu_region.py' { & $Py @a | Select-Object -Last 1 }
   }
   Run 'spu_vregs.py' { & $Py "$S\spu_vregs.py" | Select-Object -Last 1 }
-  if (Test-Path "$S\patch_ice.py") { Run 'patch_ice.py' { & $Py "$S\patch_ice.py" | Select-Object -Last 1 } }
+  Run 'plug_entries.py' { & $Py "$S\plug_entries.py" $elf | Select-Object -Last 1 }
+  Run 'patch_ice.py' { & $Py "$S\patch_ice.py" | Select-Object -Last 1 }
+  Run 'patch_vis.py' { & $Py "$S\patch_vis.py" | Select-Object -Last 1 }
+  Run 'spu_fuse.py' { & $Py "$S\spu_fuse.py" --all | Select-Object -Last 1 }      # last: it takes the others' blocks as they are
   Done 'patches' $k
 }
 $k = Key "$S\ui"
@@ -171,7 +175,7 @@ if (Todo 'build' $k) {
   if ($c -or -not (Test-Path "$R\reborn\infamous-recomp\build-release\inFamousRecomp.exe")) { if (-not $Ui) { Get-Content $log -Tail 25 }; Fail "The build failed; everything it said is in`n$log" }
   Done 'build' $k
 }
-$k = Key "$S\launcher", "$S\portable"
+$k = Key "$S\launcher", "$S\portable", "$R\VERSION"
 if (Todo 'launcher' $k) {
   Say 'launcher' 'Launcher'
   Run 'launcher' { & "$S\launcher\build.cmd" }

@@ -18,14 +18,16 @@ que podes ligar ou desligar, um lançador e um instalador.
 ## O que acrescenta
 
 - **Velocidade**: todas as mudanças, com números, estão em [docs/OPTIMIZATIONS.md](docs/OPTIMIZATIONS.md) (em inglês). Os números são de motores
-  com gravações dos nossos jogos e duas rotinas demasiado próximas das do jogo para se publicarem. O que montares é mais lento: parte da
+  com gravações dos nossos jogos, que não se podem partilhar. O que montares é um pouco mais lento: parte da
   diferença recupera-se com [a tua gravação](docs/BUILDING.md#more-speed-a-profile-from-your-own-pc).
 - **DLSS, XeSS e FSR**, com geração de frames (2x a 4x), em placas NVIDIA, Intel e AMD. São descarregados dos fabricantes, nunca vêm incluídos.
 - **Aspeto Remaster** num só botão: luz e cores novas, ruas molhadas, relevo e brilho nos materiais, sombras do sol suaves, sem o véu da PS3, e
   texturas HD opcionais feitas no teu PC a partir do teu jogo.
 - **Comandos sem programas extra**: DualShock 4, DualSense, Xbox e Switch Pro, por USB ou Bluetooth. Teclado e rato também.
+- **Opções mais leves** para processadores fracos: menos detalhe ao longe, menos pessoas e carros. Desligadas de origem, mudam na hora.
 - **Ecrãs**: de 720p a 4K, 16:10 a sério, frequências altas, consolas de mão.
 - **Todas as línguas do teu disco**, escolhidas no lançador ou no jogo.
+- **Atualizações no lançador**: avisa quando há uma versão nova e instala-a com uma escolha. As gravações e as definições ficam, e podes voltar atrás.
 - **Um lançador no estilo do jogo**, com uma página que descarrega e verifica os componentes.
 
 ## Instalar
@@ -45,7 +47,9 @@ Ou sem instalador:
 powershell -ExecutionPolicy Bypass -File setup.ps1 -Game "D:\Dumps\inFamous"
 ```
 
+As versões seguintes chegam pelo lançador: *Extras > Atualizações*.
+
 O jogo e o lançador começam em **inglês** e com o aspeto **Original**. Mudas a língua do jogo em *Graphics > Game Language*, a do lançador em *Language of
 these menus* e o aspeto em *Graphics > Detail > Look* ou, no jogo, em *Pausa > Definições*.
 
-Os outros documentos estão em inglês: ver a lista no [README](README.md#documents).
+Os outros documentos estão em inglês: ver a lista no [README](README.md#documents). O que há de novo: [CHANGELOG](CHANGELOG.md).
