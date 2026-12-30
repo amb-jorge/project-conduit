@@ -280,7 +280,7 @@ namespace Launcher
                     Rows.Add(Opt("vsync", "PRESENT_VSYNC", "1", new[] { "0", "1" }, new[] { "off.f", "on.f" }));
                     break;
                 case Graphics:
-                    Rows.Add(LookRow()); if (LookNow() == LookSets.Length) {
+                    Rows.Add(LookRow()); if (St.Tex.Can && Cfg.P.TexPacks == 0) Rows.Add(new Row(L.S("tx.row"), () => L.S("tx.row.d"), () => St.Push(new TexPage()))); if (LookNow() == LookSets.Length) {
                     Rows.Add(Opt("look", "LOOK", "0", new[] { "0", "6", "1", "2", "3", "4", "5" }, new[] { "look.0", "look.6", "look.1", "look.2", "look.3", "look.4", "look.5" }));
                     Rows.Add(Opt("lights", "LIGHTS", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "lights.1", "lights.2", "lights.3" }));
                     Rows.Add(Opt("modern", "MODERN", "0", new[] { "0", "4", "1", "2", "3" }, new[] { "modern.0", "modern.4", "modern.1", "modern.2", "modern.3" }));
@@ -294,17 +294,12 @@ namespace Launcher
                     Rows.Add(Opt("blur", "DEPTH_BLUR", "1", new[] { "1", "2", "0" }, new[] { "blur.game", "blur.mod", "off.f" }));
                     break;
                 case Upscaling:
-                    // what this PC's graphics card can use (rsx_dlss.cpp): DLSS on NVIDIA only, XeSS and FSR on all, more than 2x on Intel Arc only
-                    var uv = new List<string> { "off" }; var un = new List<string> { "off.m" };
-                    foreach (string m in new[] { Host.IsNvidia ? "dlss" : null, "xess", "fsr" }) if (m != null) foreach (string q in new[] { "native", "quality", "balanced", "performance" }) {
-                        uv.Add(m == "dlss" && q == "native" ? "dlaa" : m + "_" + q); un.Add(m + "." + q); }
-                    Rows.Add(Opt("upsc", "UPSCALER", "off", uv.ToArray(), un.ToArray(), () => { string v = Cfg.Get("UPSCALER", "off"); return Needs(v.StartsWith("dl") ? "dlss" : v.Split('_')[0]) ?? L.S("upsc.d"); }));
-                    if (Host.IsNvidia) Rows.Add(Opt("dlssm", "DLSS_PRESET", "0", new[] { "0", "E" }, new[] { "dlssm.best", "dlssm.fast" }));
-                    // 5, 6, 7: NVIDIA's generator by MFG-Unlocker (mfg\ in the engine's folder), which wants a recent driver
-                    bool nv = Host.IsNvidia, mod = nv && Cfg.P.HasMfg; double drv = Host.NvidiaDriver;
-                    Rows.Add(Opt("fgen", "FSR_FG", "0", mod ? new[] { "0", "2", "1", "5", "6", "7" } : Host.IsArc ? new[] { "0", "2", "3", "4", "1" } : new[] { "0", "2", "1" },
-                        mod ? new[] { "off.f", "XeSS 2x", "FSR 2x", "DLSS 2x (mod)", "DLSS 3x (mod)", "DLSS 4x (mod)" } : Host.IsArc ? new[] { "off.f", "XeSS 2x", "XeSS 3x", "XeSS 4x", "FSR 2x" } : new[] { "off.f", "XeSS 2x", "FSR 2x" },
-                        () => { string v = Cfg.Get("FSR_FG", "0"), lack = v == "1" ? Needs("fsr") : v == "2" || v == "3" || v == "4" ? Needs("xess") : null; return lack ?? (v != "5" && v != "6" && v != "7" ? L.S("fgen.d") : drv > 0 && drv < 621.24 ? L.F("fgen.old", drv.ToString("0.00", CultureInfo.InvariantCulture)) : L.S("fgen.mod")); }));
+                    // first whose, then how. Only what this PC's graphics card can use (rsx_dlss.cpp): DLSS on NVIDIA RTX only; XeSS and FSR on all with new enough shaders; more than 2x by XeSS on Intel Arc only
+                    Rows.Add(Pick("upsc", UpNow, d => { int was = UpNow(), t = Next(new[] { true, Host.HasDlss, Host.HasXess, Host.HasFsr }, was, d); int q = was == 0 ? 1 : Quality(); SetUp(t, q); }, () => L.S("maker." + UpNow()), () => (UpNow() == 0 ? null : Needs(Makers[UpNow()])) ?? UpText()));
+                    if (UpNow() != 0) Rows.Add(Pick("upq", UpNow, d => SetUp(UpNow(), (Quality() + d + 4) % 4), () => L.S(UpNow() == 1 && Quality() == 0 ? "upq.dlaa" : "upq." + Quality()), () => L.S("upq.d")));
+                    if (UpNow() == 1) Rows.Add(Opt("dlssm", "DLSS_PRESET", "0", new[] { "0", "E" }, new[] { "dlssm.best", "dlssm.fast" }));
+                    Rows.Add(Pick("fgen", FgNow, d => { int t = Next(new[] { true, NvFrames, Host.HasXess, Host.HasFsr }, FgNow(), d); Cfg.Set("FSR_FG", t == 0 ? "0" : Rates(t)[0], "0"); }, () => FgNow() == 1 ? "NVIDIA DLSS (mod)" : L.S(FgNow() == 0 ? "off.f" : "maker." + FgNow()), FgText));
+                    if (FgNow() != 0 && Rates(FgNow()).Length > 1) Rows.Add(Pick("fgx", FgNow, d => { var r = Rates(FgNow()); Cfg.Set("FSR_FG", r[(Math.Max(0, Array.IndexOf(r, Cfg.Get("FSR_FG", "0"))) + d + r.Length) % r.Length], "0"); }, () => 2 + Math.Max(0, Array.IndexOf(Rates(FgNow()), Cfg.Get("FSR_FG", "0"))) + "x", () => L.S("fgx.d")));
                     Rows.Add(Opt("sharp", "OUT_SHARP", "0.35", new[] { "0", "0.2", "0.35", "0.6", "1" }, new[] { "sharp.off", "sharp.low", "sharp.def", "sharp.high", "sharp.max" }));
                     break;
                 case World:
@@ -326,6 +321,27 @@ namespace Launcher
             }
             Step = Rows.Count > 10 ? 394 / (Rows.Count - 1) : Rows.Count > 9 ? 42 : Rows.Count > 8 ? 46 : 50;
         }
+        // ---- upscaling and generated frames: 0 off, 1 NVIDIA, 2 Intel, 3 AMD. The settings themselves (UPSCALER, FSR_FG) hold both answers in one word
+        static readonly string[] Makers = { "off", "dlss", "xess", "fsr" }, Qualities = { "native", "quality", "balanced", "performance" };
+        /// <summary>The maker in force. One that this card cannot use counts as what the engine takes instead.</summary>
+        int UpNow() { string v = Cfg.Get("UPSCALER", "off"); int t = v.StartsWith("dl") ? 1 : v.StartsWith("x") ? 2 : v.StartsWith("fsr") ? 3 : 0; return t == 1 && !Host.HasDlss ? (Host.HasXess ? 2 : Host.HasFsr ? 3 : 0) : t == 2 && !Host.HasXess || t == 3 && !Host.HasFsr ? 0 : t; }
+        int Quality() { string v = Cfg.Get("UPSCALER", "off"); int i = Array.IndexOf(Qualities, v.Substring(v.IndexOf('_') + 1)); return Math.Max(0, i); }
+        void SetUp(int t, int q) { Cfg.Set("UPSCALER", t == 0 ? "off" : t == 1 && q == 0 ? "dlaa" : Makers[t] + "_" + Qualities[q], "off"); }
+        /// <summary>NVIDIA's generator by MFG-Unlocker (mfg\ in the engine's folder): an RTX card and driver 621.24 or newer; with an older one the engine takes Intel's.</summary>
+        bool NvFrames { get { return Host.HasDlss && Cfg.P.HasMfg && !OldDriver; } }
+        static bool OldDriver { get { double v = Host.NvidiaDriver; return v > 0 && v < 621.24; } }
+        int FgNow() { string v = Cfg.Get("FSR_FG", "0"); int t = v == "5" || v == "6" || v == "7" ? 1 : v == "2" || v == "3" || v == "4" ? 2 : v == "1" ? 3 : 0; return t == 1 && !NvFrames ? (Host.HasXess ? 2 : 0) : t == 2 && !Host.HasXess || t == 3 && !Host.HasFsr ? 0 : t; }
+        static string[] Rates(int t) { return t == 1 ? new[] { "5", "6", "7" } : t == 2 ? (Host.IsArc ? new[] { "2", "3", "4" } : new[] { "2" }) : new[] { "1" }; }
+        static int Next(bool[] can, int at, int d) { d = d < 0 ? -1 : 1; do at = (at + d + can.Length) % can.Length; while (!can[at]); return at; }
+        /// <summary>What this card has and what it has not, so that nobody looks for a choice that is missing.</summary>
+        static string UpText() { var no = new List<string>(); if (!Host.HasDlss) no.Add(L.S("upsc.nodlss")); if (!Host.HasXess) no.Add(L.S("upsc.noxess")); if (!Host.HasFsr) no.Add(L.S("upsc.nofsr")); if (Host.OldCard && (Host.HasXess || Host.HasFsr)) { no.Clear(); no.Add(L.S("upsc.old")); } return no.Count == 0 ? L.S("upsc.d") : string.Join(" ", no); }
+        string FgText()
+        {
+            int t = FgNow(); string lack = t == 3 ? Needs("fsr") : t == 2 ? Needs("xess") : null; if (lack != null) return lack;
+            return t == 1 ? L.S("fgen.mod") : Host.HasDlss && Cfg.P.HasMfg && OldDriver ? L.F("fgen.old", Host.NvidiaDriver.ToString("0.00", CultureInfo.InvariantCulture)) : L.S("fgen.d");
+        }
+        /// <summary>A row that adds or takes away the ones below it.</summary>
+        Row Pick(string id, Func<int> state, Action<int> change, Func<string> value, Func<string> desc) { return new Row(L.S(id), desc, value, d => { change(d < 0 ? -1 : 1); int s = Sel; Fill(); Sel = Math.Min(s, Rows.Count - 1); PlaceStroke(false); St.Refresh(); }); }
         /// <summary>The chosen upscaler has nothing to run with: says so where its description would be.</summary>
         string Needs(string id) { var p = Cfg.Parts.Find(id); return p == null || Cfg.Parts.Here(id) ? null : L.F(Cfg.Parts.Built(p) ? "k.needs" : "k.nobuild.d", p.Name); }
         // the page before, this one and the next, like the powers strip of the game
@@ -596,6 +612,7 @@ namespace Launcher
             Y0 = 160; Step = 51;
             Rows.Add(Opt("x.trainer", "TRAINER", "1", new[] { "1", "0" }, new[] { "x.f10", "off.mp" }));
             Rows.Add(new Row(L.S("x.troph"), () => L.S("x.troph.d"), () => St.Push(new TrophyPage())));
+            if (St.Tex.Can) Rows.Add(new Row(L.S("tx.title"), () => St.Tex.State == MakeState.Nothing ? L.S("tx.title.d") : L.F("tx.title.at", (int)(St.Tex.Done * 100)), () => St.Push(new TexPage())));
             Rows.Add(new Row(L.S("x.logs"), () => L.S("x.logs.d"), () => St.OpenFolder(Cfg.P.Logs)));
             if (St.News.Can) { Rows.Add(new Row(L.S("u.title"), () => L.S("u.title.d"), () => St.Push(new UpdatePage()))); }
             if (Cfg.P.Packed) Rows.Add(new Row(L.S("x.verify"), () => L.S("x.verify.d"), () => St.Verify()));
@@ -723,6 +740,69 @@ namespace Launcher
                 GameFont.Draw(dc, o.When.ToString("dd/MM/yyyy HH:mm", c), x, y, 20, Ink.Grey); GameFont.Right(dc, o.Height + "p", x + 228, y, 20, Ink.Grey); GameFont.Right(dc, o.Avg.ToString("N1", c) + " fps", x + 340, y, 20, Ink.Blue);
                 GameFont.Right(dc, "1%: " + o.Low.ToString("N1", c) + " fps", x + 480, y, 20, Ink.Grey); GameFont.Right(dc, o.P99.ToString("N1", c) + " ms", x + w, y, 20, Ink.Grey); y += 25;
             }
+        }
+    }
+
+    // ================================================================ HD textures
+    /// <summary>Making them on this PC (TexMaker.cs): choose, start, pause, go on.</summary>
+    sealed class TexPage : ListPage
+    {
+        Action moved; int packs = -1; bool far = true; TexMaker M { get { return St.Tex; } }
+        public override string Title { get { return L.S("tx.title"); } }
+        public override bool Veil { get { return true; } }
+        protected override void Build() { Size = 31; Step = 48; X = 240; VX = 640; Y0 = 412; Fill(); }
+        MakeState was = (MakeState)(-1);
+        void Fill()
+        {
+            Rows.Clear(); int left = 3 & ~M.Have; if (packs < 0 || (packs & ~left) != 0) packs = (left & 1) != 0 ? 1 : left;
+            switch (M.State)
+            {
+                case MakeState.Working: Rows.Add(new Row(L.S("tx.pause"), () => L.S("tx.pause.d"), () => M.Pause())); break;
+                case MakeState.Paused: Rows.Add(new Row(L.S("tx.go"), () => L.S("tx.go.d"), () => M.Go())); Rows.Add(new Row(L.S("tx.drop"), () => L.S("tx.drop.d"), GiveUp)); break;
+                case MakeState.Failed: Rows.Add(new Row(L.S("i.retry"), () => L.S("tx.go.d"), () => M.Go())); Rows.Add(new Row(L.S("tx.drop"), () => L.S("tx.drop.d"), GiveUp)); break;
+                default:
+                    if (left != 0 && M.State == MakeState.Nothing)
+                    {
+                        int[] can = left == 3 ? new[] { 1, 2, 3 } : new[] { left };
+                        Rows.Add(new Row(L.S("tx.col"), () => L.S("tx.col.d"), () => L.S("tx.col." + packs), d => { packs = can[(Array.IndexOf(can, packs) + (d < 0 ? can.Length - 1 : 1)) % can.Length]; }));
+                        Rows.Add(new Row(L.S("tx.far"), () => L.S("tx.far.d"), () => L.S(far ? "yes" : "no"), d => { far = !far; })); Rows.Add(new Row(L.S("tx.start"), () => L.S("tx.start.d"), Start));
+                    }
+                    else
+                    {
+                        foreach (int k in new[] { 1, 2 }) if ((M.Have & k) != 0) { int v = k; Rows.Add(new Row(L.S("tx.use." + k), () => L.S("tx.use.d"), () => { Cfg.Set("TEX_HD", v.ToString(), "0"); Note = L.S("tx.used"); St.Refresh(); })); }
+                        if (left != 0) Rows.Add(new Row(L.S("tx.other"), null, () => { M.Forget(); }));
+                    }
+                    break;
+            }
+            if (was != M.State) { was = M.State; Sel = M.State == MakeState.Nothing ? Rows.Count - 1 : 0; } Sel = Math.Max(0, Math.Min(Sel, Rows.Count - 1));
+        }
+        void Start()
+        {
+            if (M.FreeGb < M.NeedGb(packs, far)) { Note = L.F("tx.room", M.NeedGb(packs, far), M.FreeGb); St.Refresh(); return; }
+            M.Start(packs, far);
+        }
+        void GiveUp() { var p = new AskPage(L.S("tx.drop.q"), L.S("tx.drop.qd"), L.S("tx.drop.yes"), () => { St.Pop(); try { M.Forget(); } catch (Exception e) { Note = e.Message; St.Refresh(); } }); St.Push(p); }
+        public override void Enter()
+        {
+            if (moved == null) { var d = Dispatcher; bool waiting = false; moved = () => { if (waiting) return; waiting = true; d.BeginInvoke(DispatcherPriority.Background, new Action(() => { waiting = false; if (St.Page != this) return; bool other = was != M.State; if (other) { Fill(); PlaceStroke(false); } St.Refresh(); })); }; }
+            M.Changed -= moved; M.Changed += moved; Fill(); base.Enter();
+        }
+        public override void Leave() { if (moved != null) M.Changed -= moved; }
+        static string Time(double s) { int m = (int)Math.Ceiling(s / 60); return m < 60 ? L.F("min", m) : L.F("tx.h", m / 60, m % 60); }
+        protected override void Extra(DrawingContext dc)
+        {
+            var s = M.State; Color dark = Color.FromRgb(40, 40, 40);
+            string head = s == MakeState.Working ? M.Step : s == MakeState.Paused ? L.S("tx.s.paused") : s == MakeState.Failed ? L.S("tx.s.failed") : s == MakeState.Done || M.Have == 3 ? L.S("tx.s.done") : L.S("tx.head");
+            GameFont.Center(dc, head, 640, 150, 38, Ink.Black); Ink.Rule(dc, 0, 1180, 168, Ink.Line, 1);
+            if (s == MakeState.Nothing && M.Have != 3)
+            {
+                double y = GameFont.Block(dc, L.S("tx.text"), 640, 204, 22, 900, 28, dark, 1); var t = M.Tools; bool got = t != null && t.State == PartState.Fine;
+                GameFont.Center(dc, L.F("tx.need", M.NeedGb(packs, far), M.FreeGb) + (got || t == null ? "" : "   " + L.F("tx.get", Math.Round(t.Size / 1e6))), 640, y + 22, 21, M.FreeGb < M.NeedGb(packs, far) ? Ink.Red : Ink.Grey); return;
+            }
+            if (s == MakeState.Nothing || s == MakeState.Done) { GameFont.Block(dc, L.S("tx.done.d"), 640, 210, 22, 860, 28, dark, 1); return; }
+            PreparePage.Bar(dc, 300, 680, 250, M.Done); GameFont.Center(dc, (M.Done * 100).ToString("0.0", L.Culture) + "%", 640, 298, 27, Ink.Orange);
+            if (M.All > 0) GameFont.Center(dc, L.F("tx.count", M.Count, M.All) + (s == MakeState.Working && M.SecondsLeft > 0 ? "   " + L.F("tx.left", Time(M.SecondsLeft)) : ""), 640, 330, 21, Ink.Grey);
+            if (s == MakeState.Failed && M.Error != null) GameFont.Block(dc, M.Error, 640, 360, 20, 900, 25, Ink.Red, 1);
         }
     }
 

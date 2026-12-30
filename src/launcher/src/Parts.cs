@@ -25,7 +25,7 @@ namespace Launcher
     {
         public string Id, Name, Version, For, Page, Licence, ZipUrl, ZipHash; public string[] Needs = new string[0]; public long ZipSize;
         public readonly List<PartFile> Files = new List<PartFile>();      // what goes into the engine's folder
-        public volatile PartState State; public double Done; public string Error; public string OtherName;
+        public volatile PartState State; public Action Tick; public double Done; public string Error; public string OtherName;
         /// <summary>Bytes to download.</summary>
         public long Size { get { return ZipSize + Files.Where(f => f.Url != null).Sum(f => f.Size); } }
         public string Site { get { return Regex.Replace(Page, "^https://", ""); } }
@@ -61,7 +61,7 @@ namespace Launcher
 
         // ---- which ones this PC wants
         /// <summary>Can this graphics card use it? XeSS and FSR work on all of them.</summary>
-        public static bool Fits(Part p) { return p.For == "all" || (Host.IsNvidia && Regex.IsMatch(Host.Gpu, "RTX", RegexOptions.IgnoreCase)); }
+        public static bool Fits(Part p) { return p.For != "textures" && (p.For == "all" || (Host.IsNvidia && Regex.IsMatch(Host.Gpu, "RTX", RegexOptions.IgnoreCase))); }
         /// <summary>The card maker's own upscaler; where there is none, FSR. The mod is never recommended, only offered.</summary>
         public static bool Recommended(Part p) { bool dlss = Host.IsNvidia && Regex.IsMatch(Host.Gpu, "RTX", RegexOptions.IgnoreCase); return p.Id == (dlss ? "dlss" : Host.IsArc ? "xess" : "fsr") || (dlss && p.Id == "xess"); }
         /// <summary>The engine was compiled with support for it (built-with.txt, written by make_update.ps1).</summary>
@@ -81,7 +81,7 @@ namespace Launcher
             {
                 foreach (var f in p.Files)
                 {
-                    string q = dir + "\\" + f.To; bool text = !q.EndsWith(".dll", StringComparison.OrdinalIgnoreCase); if (!File.Exists(q)) { if (!text && s == PartState.Fine) s = PartState.Missing; continue; }
+                    string q = dir + "\\" + f.To; bool text = q.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || q.EndsWith(".md", StringComparison.OrdinalIgnoreCase); if (!File.Exists(q)) { if (!text && s == PartState.Fine) s = PartState.Missing; continue; }
                     if (text) continue; there++;                                   // a licence text is no reason to call it damaged
                     if (new FileInfo(q).Length == f.Size && HashOf(q) == f.Hash) continue;
                     string who = Signature.Of(q); if (who != null) { if (s == PartState.Fine) s = PartState.Other; other = who; } else s = PartState.Broken;      // another version, still signed by its maker
@@ -108,13 +108,20 @@ namespace Launcher
                 Changed();
             }) { IsBackground = true, Name = "download" }.Start();
         }
+        /// <summary>The same without a thread of its own, for the texture maker; tick is called now and then and may throw to stop it.</summary>
+        public void GetNow(Part p, Action tick)
+        {
+            p.State = PartState.Busy; p.Done = 0; p.Error = null; p.Tick = tick; string tmp = Path.Combine(Path.GetDirectoryName(dir), "download-" + p.Id);
+            try { Work(p, tmp); } catch (WebException e) { throw new IOException(Net(e)); } finally { p.Tick = null; p.State = PartState.Unknown; try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (Exception) { } }
+            Look(p); if (p.State != PartState.Fine) throw new IOException(L.S("k.wrong"));
+        }
         static string Net(WebException e) { var r = e.Response as HttpWebResponse; return r != null ? L.F("k.http", (int)r.StatusCode) : L.S("k.net"); }
 
         void Work(Part p, string tmp)
         {
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true); Directory.CreateDirectory(tmp); Directory.CreateDirectory(dir);
             long total = p.Size, got = 0, shown = -1; if (Setup.FreeAt(dir) < 2 * total + (64 << 20)) throw new Trouble("i.space", dir, null, L.F("i.need", Math.Ceiling((2 * total + (64 << 20) - Setup.FreeAt(dir)) / 1048576.0)));
-            Action<int> step = n => { got += n; long k = got * 200 / Math.Max(1, total); if (k != shown) { shown = k; p.Done = Math.Min(1, got / (double)total); Changed(); } };
+            Action<int> step = n => { got += n; long k = got * 200 / Math.Max(1, total); if (k != shown) { shown = k; p.Done = Math.Min(1, got / (double)total); Changed(); if (p.Tick != null) p.Tick(); } };
             var moves = new List<KeyValuePair<string, string>>(); int i = 0;
             foreach (var f in p.Files.Where(f => f.Url != null)) { string t = tmp + "\\" + i++; Fetch(f.Url, t, f.Size, f.Hash, step); moves.Add(new KeyValuePair<string, string>(t, f.To)); }
             if (p.ZipUrl != null)
@@ -138,7 +145,7 @@ namespace Launcher
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var q = (HttpWebRequest)WebRequest.Create(url); q.UserAgent = "curl/8"; q.Timeout = 30000; q.ReadWriteTimeout = 30000; q.AllowAutoRedirect = true; q.MaximumAutomaticRedirections = 5;
-            using (var r = (HttpWebResponse)q.GetResponse()) using (var s = r.GetResponseStream()) using (var o = File.Create(to)) if (Copy(s, o, size, step) != hash) throw new IOException(L.S("k.wrong"));
+            using (var r = (HttpWebResponse)q.GetResponse()) using (var s = r.GetResponseStream()) using (var o = File.Create(to)) { string h = Copy(s, o, size, step); if (h == "" || (h != hash && hash != "-")) throw new IOException(L.S("k.wrong")); }      // "-": a zip whose files are checked one by one
         }
         /// <summary>Copies exactly size bytes and returns their SHA-256; anything longer or shorter is an error.</summary>
         static string Copy(Stream s, Stream o, long size, Action<int> step)

@@ -40,7 +40,7 @@ namespace Launcher
         public int Fps = -1;                      // -1 = saved / automatic, 0 = the monitor's rate
         public bool Test;                         // the performance test that plays by itself (benchmark.cpp); goes with Unlimited
         public string Extra = "";                 // "K=V;K=V"
-        public string ShotPage, ShotFile, PadDemo, Lang, To, Get, Updates; public string[] Install, Update;
+        public string ShotPage, ShotFile, PadDemo, Lang, To, Get, Textures, Updates, Keys; public string[] Install, Update;
         public int ShotW = 1920, ShotH = 1080;
 
         public static Options Parse(string[] a)
@@ -64,6 +64,8 @@ namespace Launcher
                     case "install": { string g = next(), t = next(); o.Install = new[] { g, t, i + 1 < a.Length && !a[i + 1].StartsWith("-") ? next() : "", i + 1 < a.Length && (a[i + 1] == "temp" || a[i + 1] == "keep") ? next() : "" }; break; }      // Project-Conduit-Setup.exe without its window
                     case "update": o.Update = new[] { next(), next(), next(), next() }; break;      // the installer started by the launcher (Updates.cs): folder it was built in or -, game, components, folder of the old ProjectConduit.exe
                     case "updates": o.Updates = i + 1 < a.Length && !a[i + 1].StartsWith("-") ? next() : "look"; break;      // --updates [get]: looks for a new version (and downloads it) without a window; the answer goes to logs\updates.txt
+                    case "textures": o.Textures = next(); break;        // --textures game|remaster|both[,nofar]: makes the HD textures without a window, or goes on with them; logs\textures.txt says how far it is
+                    case "keys": o.Keys = next(); break;                // --keys down,down,ok,20: presses them by itself, a number = seconds of waiting (tests with the window behind others)
                     case "get": o.Get = next(); break;                  // --get dlss,xess,fsr,mfg: downloads those components without a window
                     case "shot":
                         o.ShotPage = next(); o.ShotFile = next();
@@ -112,6 +114,13 @@ namespace Launcher
                     said.Add(string.Format("{0}: {1}{2}{3}", id, p.State, had ? ", was there" : ", " + clock.ElapsedMilliseconds + " ms", p.Error == null ? "" : ", " + p.Error)); good &= p.State == PartState.Fine;
                 }
                 Directory.CreateDirectory(paths.Logs); File.WriteAllLines(Path.Combine(paths.Logs, "components.txt"), said); return good ? 0 : 1;
+            }
+            if (o.Textures != null)
+            {
+                Directory.CreateDirectory(paths.Logs); var m = new TexMaker(cfg); string log = Path.Combine(paths.Logs, "textures.txt"); var clock = Stopwatch.StartNew(); if (!m.Can) { File.WriteAllText(log, "motor\\texhd.exe is missing\r\n"); return 1; }
+                if (m.State == MakeState.Paused) m.Go(); else m.Start(o.Textures.StartsWith("both") ? 3 : o.Textures.StartsWith("remaster") ? 2 : 1, !o.Textures.EndsWith(",nofar"));
+                do { Thread.Sleep(m.Working ? 1000 : 0); try { File.WriteAllText(log, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.00} % {2}/{3} {4:0} s, {5:0} s left: {6} {7}\r\n", m.State, m.Done * 100, m.Count, m.All, clock.Elapsed.TotalSeconds, m.SecondsLeft, m.Step, m.Error)); } catch (IOException) { } } while (m.Working);
+                return m.State == MakeState.Done ? 0 : 1;
             }
             if (o.Updates != null)
             {

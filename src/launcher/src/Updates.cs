@@ -126,7 +126,7 @@ namespace Launcher
         public void Start()
         {
             string src = Source, game = null, parts = null; if (src != null) try { game = File.ReadAllText(src + @"\work\setup\game.txt", Encoding.UTF8).Trim(); parts = File.ReadAllText(src + @"\work\setup\components.txt").Trim(); } catch (Exception) { }
-            if (string.IsNullOrEmpty(game) || !Directory.Exists(game)) game = cfg.P.GameDir; if (string.IsNullOrEmpty(parts)) { parts = string.Join(",", cfg.Parts.All.Where(p => cfg.Parts.Here(p.Id)).Select(p => p.Id)); if (parts == "") parts = "none"; }
+            if (string.IsNullOrEmpty(game) || !Directory.Exists(game)) game = cfg.P.GameDir; if (string.IsNullOrEmpty(parts)) { parts = string.Join(",", cfg.Parts.All.Where(p => p.For != "textures" && cfg.Parts.Here(p.Id)).Select(p => p.Id)); if (parts == "") parts = "none"; }
             Func<string, string> q = s => "\"" + s.TrimEnd('\\') + "\""; string to = Folder + "\\" + File_;
             Process.Start(new ProcessStartInfo(to, "--update " + q(src ?? "-") + " " + q(game) + " " + parts + " " + q(cfg.P.Root) + " --lang " + L.Lang) { UseShellExecute = false, WorkingDirectory = Folder });
         }

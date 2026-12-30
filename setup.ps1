@@ -199,7 +199,7 @@ if (Todo 'build' $k) {
   if ($c -or -not (Test-Path "$R\reborn\infamous-recomp\build-release\inFamousRecomp.exe")) { if (-not $Ui) { Get-Content $log -Tail 25 }; Fail "The build failed; everything it said is in`n$log" }
   Done 'build' $k
 }
-$k = Key "$S\launcher", "$S\portable", "$R\VERSION"
+$k = Key "$S\launcher", "$S\portable", "$S\texhd", "$R\VERSION"
 if (Todo 'launcher' $k) {
   Say 'launcher' 'Launcher'
   Run 'launcher' { & "$S\launcher\build.cmd" }

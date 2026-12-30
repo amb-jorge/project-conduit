@@ -22,6 +22,10 @@ Copy-Item "$R\reborn\dlss-sdk\LICENSE.txt" "$pay\DLSS-LICENSE.txt" -ErrorAction 
 # MFG-Unlocker (dashdogy, MIT): NVIDIA's frame generation on older RTX cards, loaded only when chosen (FSR_FG=5..7, rsx_dlss.cpp)
 if ($NoMfg) { "without MFG-Unlocker" } elseif (Test-Path "$R\reborn\mfg-unlocker\MFGUnlocker.dll") { Copy-Item -Recurse "$R\reborn\mfg-unlocker" "$pay\mfg" } else { "not found: reborn\mfg-unlocker (the DLSS (mod) choices stay out)" }
 Get-ChildItem "$src\assets" -File -Filter *.bin | Copy-Item -Destination "$pay\assets"
+# texhd.exe makes the HD textures out of the player's game (launcher\src\TexMaker.cs); without it the launcher has no such page
+$tx = "$R\build\texhd\texhd.exe"; $ts = "$R\src\texhd"; $new = (Get-ChildItem "$ts\*.cpp", "$ts\*.h", "$ts\compilar.cmd" | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
+if (-not (Test-Path $tx) -or (Get-Item $tx).LastWriteTime -lt $new) { $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; if (Test-Path $tx) { Remove-Item $tx }; & "$ts\compilar.cmd" $tx | Select-Object -First 12; $ErrorActionPreference = $e }
+if (Test-Path $tx) { Copy-Item $tx $pay } else { "not made: $tx (no page for the HD textures)" }
 $root = $R; . "$R\src\paths.ps1"; $envl = @(& $Py "$R\src\launch_env.py"); if ($LASTEXITCODE -or $envl.Count -lt 20) { throw "launch_env.py failed" }
 if ($TitleId) { $envl += "PS3_TITLE_ID=$TitleId" }; $envl += @($Extra -split ";" | Where-Object { $_ -match "^\w+=" }); $envl | Out-File -Encoding ascii "$pay\launch_env.txt"
 $crt = @(if ($env:RB_TOOLS) { Get-ChildItem "$env:RB_TOOLS\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" -Directory | ForEach-Object { $_.FullName } }) + "$env:WINDIR\System32" | Where-Object { Test-Path "$_\msvcp140.dll" } | Select-Object -First 1

@@ -9,7 +9,8 @@ L = ["# Components from their makers' own pages. Made by make_components.py; rea
      "# part|id|name|version|for (nvidia, amd, intel, all)|page|licence page[|parts it needs]",
      "# file|id|in the engine's folder (- = only to compile)|in reborn\\ (- = only to play)|bytes|sha256|address",
      "# zip|id|bytes|sha256|address",
-     "# item|id|in the engine's folder|in reborn\\|bytes|sha256|path inside the zip"]
+     "# item|id|in the engine's folder|in reborn\\|bytes|sha256|path inside the zip",
+     "# a zip whose sha256 is - : its files are checked one by one. \"textures\": what src\\TexMaker.cs makes the HD textures with, asked for on that page only"]
 def part(*a): L.append("part|" + "|".join(a))
 def file(i, motor, sdk, url, src=None): L.append("file|%s|%s|%s|%s|%s" % (i, motor, sdk, h(os.path.join(R, src or sdk)), url))
 def item(i, motor, sdk, inside): L.append("item|%s|%s|%s|%s|%s" % (i, motor, sdk, h(os.path.join(R, sdk)), inside))
@@ -36,4 +37,11 @@ item("mfg", r"mfg\MFGUnlocker.dll", r"mfg-unlocker\MFGUnlocker.dll", "MFGUnlocke
 for f in ("sl.interposer.dll", "LICENSE-Streamline.txt", "Streamline-3rd-party-licenses.md"): item("mfg", "mfg\\RTXMFG-Streamline\\" + f, "mfg-unlocker\\RTXMFG-Streamline\\" + f, S + f)
 for a, b in (("LICENSE", "MFG-Unlocker-LICENSE.txt"), ("NOTICE.md", "MFG-Unlocker-NOTICE.md")):
     if len(sys.argv) > 4: L.append("file|mfg|mfg\\%s|mfg-unlocker\\%s|%s|%s" % (b, b, h(os.path.join(sys.argv[4], a)), M + a))
+# for the page of the HD textures (src\TexMaker.cs): the program and the model that enlarge the pictures, each file with its own sum
+L += [r"part|texhd|Real-ESRGAN, 4xNomos8kSC|0.2.5.0|textures|https://github.com/xinntao/Real-ESRGAN|https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE",
+      r"zip|texhd|45474481|-|https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip",
+      r"item|texhd|texhd-models\realesrgan-ncnn-vulkan.exe|-|6161408|07e49f7cbb4ede01ae4dd4c399d3a7e5846e3d2085c3128eff881e55cb7b1a0c|realesrgan-ncnn-vulkan.exe",
+      r"item|texhd|texhd-models\vcomp140.dll|-|182704|8f72ef2e483465444b2059fc6744d6cb22cd8d8a27f6fa56befd2a42dcd0f78b|vcomp140.dll",
+      r"file|texhd|texhd-models\4xNomos8kSC.bin|-|33424520|da16e3880d87b177b7c6b659bbd880f8a101b868eb9ebc08d69eaa6d3edc4517|https://raw.githubusercontent.com/upscayl/custom-models/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models/4xNomos8kSC.bin",
+      r"file|texhd|texhd-models\4xNomos8kSC.param|-|108039|4576ed5c2fc5fa250d3c3d585ef02248f26abdfc1867088078f501fe71e5d61e|https://raw.githubusercontent.com/upscayl/custom-models/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models/4xNomos8kSC.param"]
 open(OUT, "w", encoding="ascii", newline="\r\n").write("\n".join(L) + "\n"); print(OUT, len(L), "lines")

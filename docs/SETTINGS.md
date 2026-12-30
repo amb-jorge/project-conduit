@@ -16,9 +16,9 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 |---|---|---|
 | Resolution | `RES_SCALE` | `1` 720p, `1.5` 1080p, `2` 1440p, `2.5` 1800p, `3` 2160p |
 | Picture Shape | `ASPECT` | `auto`, `16:9`, `16:10` (more picture above and below) |
-| Upscaling | `UPSCALER` | `off`; `dlaa`, `dlss_quality`, `dlss_balanced`, `dlss_performance`; `xess_…` and `fsr_…` with `native`, `quality`, `balanced`, `performance` |
-| DLSS Model | `DLSS_PRESET` | `0` best picture, `E` faster (171 instead of 160 fps on an RTX 3070 at the bridge; an older model, may leave more traces behind moving things) |
-| Frame Generation | `FSR_FG` | `0` off, `1` FSR 2x, `2` XeSS 2x, `3` `4` XeSS 3x 4x (Intel Arc), `5` `6` `7` DLSS 2x 3x 4x (needs MFG-Unlocker) |
+| Upscaling and its Quality | `UPSCALER` | `off`; `dlaa`, `dlss_quality`, `dlss_balanced`, `dlss_performance`; `xess_…` and `fsr_…` with `native`, `quality`, `balanced`, `performance` |
+| DLSS Model (only with DLSS) | `DLSS_PRESET` | `0` best picture, `E` faster (171 instead of 160 fps on an RTX 3070 at the bridge; an older model, may leave more traces behind moving things) |
+| Frame Generation and Multiply by | `FSR_FG` | `0` off, `1` FSR 2x, `2` XeSS 2x, `3` `4` XeSS 3x 4x (Intel Arc), `5` `6` `7` DLSS 2x 3x 4x (needs MFG-Unlocker) |
 | Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, or 30 to 144 |
 | Display Mode | `FULLSCREEN` | `1`, `0`; F11 while playing |
 | Screen Refresh Rate | `SCREEN_HZ` | `0` as in Windows, `max` the highest, only while the game runs |
@@ -27,7 +27,18 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 | Language of these menus | `LAUNCHER_LANG` | `en` (default), `pt` |
 | Look by itself (*Extras > Updates*) | `UPDATE_AUTO` | `1`, `0`: look for a new version once a day |
 
-Upscaling and frame generation count from the next start of the game.
+Upscaling and frame generation count from the next start of the game. The menus ask first whose (NVIDIA, Intel, AMD) and then how, and only offer what the graphics
+card can do:
+
+| | Needs |
+|---|---|
+| DLSS, DLAA | an NVIDIA **RTX** card. GTX, MX and older ones have no DLSS |
+| DLSS frame generation (mod) | an RTX card, MFG-Unlocker and NVIDIA driver 621.24 or newer |
+| XeSS | any card whose driver has shader model 6.4 |
+| XeSS 3x, 4x | Intel Arc |
+| FSR | any card whose driver has shader model 6.2 |
+
+A choice that the card does not have, from a file of another PC for example, is replaced by the nearest one: XeSS instead of DLSS.
 
 ## Detail
 
@@ -76,6 +87,7 @@ Upscaling and frame generation count from the next start of the game.
 | | Resolution | Upscaling | Look |
 |---|---|---|---|
 | RTX 3070, 1440p screen (tested) | 1440p | DLSS Quality | Remaster |
+| Radeon R7 360 2 GB, 1080p screen (tested with 0.3.4) | 1080p, or 720p for more fps | off | Original |
 | Integrated Arc, 1440p screen (tested with an early engine only) | 1080p | off: our own upscaler is faster there | Original |
 | Integrated Radeon, handhelds (not tested) | 1080p | FSR Quality | Original or Remaster Light |
 
@@ -134,7 +146,8 @@ run, which is the only fair way to compare on a laptop.
 | `ANIM_PAR` | helper threads for the characters' animation lists: `2` (default), `0` off, `check` compares |
 | `VTX_ASYNC_MIN` | the smallest vertex batch that goes to the helper threads, `24` |
 | `WALK_OPT`, `TEX_SUB`, `VC_CHG`, `COH_BUCKET`, `GCM_STATE_PACKET` | command list, texture and vertex checks, reservations |
-| `VBLANK_HZ`, `PRESENT_LATENCY`, `OUT_SCALE` | pace, frames waiting, our own upscaler |
+| `VBLANK_HZ`, `PRESENT_LATENCY` | pace, frames waiting |
+| `OUT_SCALE` | what the picture is enlarged to when it is drawn smaller, by our own upscaler or by DLSS, XeSS and FSR: `1.5` 1080p, `2` 1440p. The launcher takes the size of the screen, at most 1440p |
 | `SPU_SMC_STAT=1`, `CROWD_STATS=1`, `ANIM_PAR_STATS=1` | where SPU code still runs in the interpreter, people and cars, animation lists |
 | `PERF=1`, `GPUPROF=2` or `3`, `SHOWN_STAT=1`, `MAINSTEPS=1` | measurements, written to the log |
 | `PROMPTS_HD`, `MOVIE_EDGE` | HD button icons, fix for the edge of films |

@@ -80,7 +80,8 @@ namespace Launcher
                 using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
                     foreach (string n in k.GetSubKeyNames().Where(x => Regex.IsMatch(x, @"^\d{4}$"))) try
                     {
-                        using (var c = k.OpenSubKey(n)) { if (!string.Equals(c.GetValue("DriverDesc") as string, Host.Gpu, StringComparison.OrdinalIgnoreCase)) continue; object m = c.GetValue("HardwareInformation.qwMemorySize"); if (m is long) return Math.Round((long)m / 1073741824.0, 1).ToString("0.#", IC); }
+                        using (var c = k.OpenSubKey(n)) { if (!string.Equals(c.GetValue("DriverDesc") as string, Host.Gpu, StringComparison.OrdinalIgnoreCase)) continue; object m = c.GetValue("HardwareInformation.qwMemorySize") ?? c.GetValue("HardwareInformation.MemorySize"); var b = m as byte[]; long v = m is long ? (long)m : m is int ? (uint)(int)m : b != null && b.Length >= 8 ? BitConverter.ToInt64(b, 0) : b != null && b.Length >= 4 ? BitConverter.ToUInt32(b, 0) : 0;      // older drivers write it in other ways
+                            if (v > 0) return Math.Round(v / 1073741824.0, 1).ToString("0.#", IC); }
                     }
                     catch (Exception) { }
             }

@@ -265,6 +265,22 @@ namespace Launcher
                 double v; return double.TryParse(d.Substring(d.Length - 5, 3) + "." + d.Substring(d.Length - 2), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
             }
         }
+        /// <summary>DLSS runs on NVIDIA's RTX cards only; a GTX or an MX is NVIDIA's too and has none.</summary>
+        public static bool HasDlss { get { return IsNvidia && Regex.IsMatch(Gpu, @"RTX", IC); } }
+        static int shaders = -1;
+        /// <summary>The newest shader model of the card and its driver, asked of Direct3D 12: 0x64 = 6.4 (XeSS wants that), 0x62 = 6.2 (FSR); 0 = not known, then nothing is left out.</summary>
+        public static int ShaderModel
+        {
+            get
+            {
+                if (shaders >= 0) return shaders; string test = Environment.GetEnvironmentVariable("LAUNCHER_GPU"); if (!string.IsNullOrEmpty(test)) { var t = test.Split('|'); int v; return shaders = t.Length > 2 && int.TryParse(t[2].Replace(".", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) ? v : 0; }
+                shaders = 0; try { shaders = Native.ShaderModel(); } catch (Exception) { } return shaders;
+            }
+        }
+        /// <summary>Cards from before the arithmetic the upscalers are made for (AMD before RX 5000, NVIDIA before GTX 10): XeSS and FSR run there and may cost more than they give.</summary>
+        public static bool OldCard { get { return Regex.IsMatch(Gpu, @"Radeon.*\b(HD|R[579]|RX [45]\d\d)\b|Radeon.*\bR[579]\b|\bGTX? ?[4-9]\d\d\b|\bGTX? ?[4-9]\d\dM\b", IC); } }
+        public static bool HasXess { get { return ShaderModel == 0 || ShaderModel >= 0x64; } }
+        public static bool HasFsr { get { return ShaderModel == 0 || ShaderModel >= 0x62; } }
         public static bool IsNvidia { get { return Regex.IsMatch(Gpu, @"NVIDIA|RTX", IC); } }
         public static bool IsArc { get { return Regex.IsMatch(Gpu, @"\bArc\b", IC); } }
         /// <summary>Graphics inside an AMD processor (handhelds, laptops): "AMD Radeon(TM) Graphics", "Radeon 780M", "Radeon 890M".</summary>
@@ -381,9 +397,17 @@ namespace Launcher
             v["PS3_TITLE"] = "Project Conduit";
             v["VBLANK_HZ"] = "auto";
             v["LOD_CLASS_SCALE"] = "1";
-            v["OUT_SCALE"] = Host.IsApu ? "1.5" : "2";
+            v["OUT_SCALE"] = OutScale();
             v["ASPECT"] = "auto";
             v["PAD_LIGHTBAR"] = "karma";
+        }
+
+        /// <summary>What the picture is enlarged to when the game is drawn smaller, by our own upscaler or by DLSS, XeSS and FSR: the size of the screen and no more, at most 1440p (1200p on a handheld's chip).
+        /// It used to be 1440p on every PC: on a 1080p screen the card made a picture of 1440p only for Windows to shrink it again (seen on an R7 360, 31 December 2026).</summary>
+        static string OutScale()
+        {
+            int w, h, hz; Native.Screen(out w, out h, out hz); double most = Host.IsApu ? 1.5 : 2, s = w > 0 && h > 0 ? Math.Min(w / 1280.0, h / 720.0) : most;
+            return (s >= most - 0.01 ? most : s < 1.2 ? 1 : Math.Round(s, 3)).ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>Everything the game gets. save: also write settings.ini, as a normal start does.</summary>

@@ -1,5 +1,32 @@
 # Changes
 
+## 0.3.5 (30 December 2026)
+
+**New: the launcher makes the HD textures.** *Extras > HD Textures > Start* takes the textures out of your own game and enlarges them four times on each side with your
+graphics card. *Pause* stops at once; close the launcher or turn the PC off, and *Continue* goes on where it was. It stops by itself while you play. About 1 h 40 min on an RTX 3070 for
+everything. Until now this needed Python, several downloads and commands. [docs/TEXTURES.md](docs/TEXTURES.md).
+
+**Upscaling and frame generation: first whose, then how.** In the launcher and in the game one chooses NVIDIA, Intel or AMD, and then the quality or the number of pictures.
+*DLSS Model* only shows with DLSS.
+
+**Only what the graphics card can do.** DLSS is offered on NVIDIA RTX cards only (a GTX used to show it), XeSS and FSR where the card's shaders are new enough, and
+NVIDIA's frame generation where the driver is. The page says what is missing and why. Before, a choice that could not work was replaced in silence.
+
+**Corrected: too much work on screens smaller than 1440p.** The launcher had every picture enlarged to 1440p, on a 1080p screen too, where Windows then shrank it again. With
+DLSS, XeSS or FSR on it was worse: they rebuilt a 1440p picture. Now it is the size of the screen and no more. The window's title says the size the game is drawn at
+and, if there is one, the size it is enlarged to. Found with the first result from another PC: a Radeon R7 360 with a 1080p screen.
+
+At 1080p an RTX 3070 now spends 2.1 ms on a frame with FSR Quality instead of 3.0, and 2.4 with XeSS Quality instead of 3.9. On old cards both may still cost more than they
+give; the page says so.
+
+**The settings page in the game has four pages**: Display, Graphics, Upscaling and Game. L1 and R1 turn them, or Q and E.
+
+**Checked**: 75 textures made in one go and again with the program killed six times in between: the same, byte for byte. Of the whole job only the first sixth was made; those
+536 textures are sharper than the game's, with less invented detail than the packs of the long way, and the game loads them. Pausing, going on, and giving way to the game.
+The pages of the settings, in the launcher as an RTX 3070, a GTX 1070, an R9 360, an R7 360 and an Arc A770 see them; in the game on the RTX 3070 only.
+
+**To update**: the launcher does it (*Extras > Updates*), or run the new installer on the same folder. The engine is compiled again, 5 to 45 minutes.
+
 ## 0.3.4 (30 December 2026)
 
 **Corrected: the language with a European disc.** From an `.iso` or a folder of the European disc (BCES00220) the game came out in French when English, Portuguese or

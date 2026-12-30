@@ -3,6 +3,7 @@
 # file|id|in the engine's folder (- = only to compile)|in reborn\ (- = only to play)|bytes|sha256|address
 # zip|id|bytes|sha256|address
 # item|id|in the engine's folder|in reborn\|bytes|sha256|path inside the zip
+# a zip whose sha256 is - : its files are checked one by one. "textures": what src\TexMaker.cs makes the HD textures with, asked for on that page only
 part|dlss|NVIDIA DLSS|310.9.16|nvidia|https://github.com/NVIDIA/DLSS|https://github.com/NVIDIA/DLSS/blob/v310.9.16/LICENSE.txt
 file|dlss|nvngx_dlss.dll|dlss-sdk\lib\Windows_x86_64\rel\nvngx_dlss.dll|58956912|d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll
 file|dlss|DLSS-LICENSE.txt|dlss-sdk\LICENSE.txt|26620|d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0|https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/LICENSE.txt
@@ -47,3 +48,9 @@ item|mfg|mfg\RTXMFG-Streamline\LICENSE-Streamline.txt|mfg-unlocker\RTXMFG-Stream
 item|mfg|mfg\RTXMFG-Streamline\Streamline-3rd-party-licenses.md|mfg-unlocker\RTXMFG-Streamline\Streamline-3rd-party-licenses.md|14682|cb251639994465f31d2178c16acedf1ff4f9cef1c370a09782ed36d4c86c1dca|Only for games without DLSS/RTXMFG-Streamline/Streamline-3rd-party-licenses.md
 file|mfg|mfg\MFG-Unlocker-LICENSE.txt|mfg-unlocker\MFG-Unlocker-LICENSE.txt|1071|433da96087fd9b91afd44c6350ca92da53167c9636a0a71e428f71036d8c372f|https://raw.githubusercontent.com/dashdogy/MFG-Unlocker/v1.8.1/LICENSE
 file|mfg|mfg\MFG-Unlocker-NOTICE.md|mfg-unlocker\MFG-Unlocker-NOTICE.md|3067|aea9182df81040a06cfbbaab2a07456ac85b8fa0c7d93e557ec370e309c7c5d5|https://raw.githubusercontent.com/dashdogy/MFG-Unlocker/v1.8.1/NOTICE.md
+part|texhd|Real-ESRGAN, 4xNomos8kSC|0.2.5.0|textures|https://github.com/xinntao/Real-ESRGAN|https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE
+zip|texhd|45474481|-|https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip
+item|texhd|texhd-models\realesrgan-ncnn-vulkan.exe|-|6161408|07e49f7cbb4ede01ae4dd4c399d3a7e5846e3d2085c3128eff881e55cb7b1a0c|realesrgan-ncnn-vulkan.exe
+item|texhd|texhd-models\vcomp140.dll|-|182704|8f72ef2e483465444b2059fc6744d6cb22cd8d8a27f6fa56befd2a42dcd0f78b|vcomp140.dll
+file|texhd|texhd-models\4xNomos8kSC.bin|-|33424520|da16e3880d87b177b7c6b659bbd880f8a101b868eb9ebc08d69eaa6d3edc4517|https://raw.githubusercontent.com/upscayl/custom-models/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models/4xNomos8kSC.bin
+file|texhd|texhd-models\4xNomos8kSC.param|-|108039|4576ed5c2fc5fa250d3c3d585ef02248f26abdfc1867088078f501fe71e5d61e|https://raw.githubusercontent.com/upscayl/custom-models/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models/4xNomos8kSC.param

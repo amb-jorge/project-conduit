@@ -2,9 +2,15 @@
 //   texhd preparar <raw> <list of sha1> <png out>       decode level 0; <sha>.png = colour, <sha>_a.png = alpha when it says something
 //   texhd pacote <raw> <list> <png 4x> <out.pak> [strength]   back to the game's format; levels 2.. are the game's own bytes
 //   texhd ver <raw> <list> <png 4x> <out folder>        side by side pictures: plain enlargement | result
+// Bit by bit, for the launcher (TexMaker.cs), which stops and goes on whenever it likes:
+//   texhd grupos <raw> <list> .                         "<sha> <group>" for each: the pictures of one material (colour, relief, shine) need each other
+//   texhd acrescenta <raw> <list> <png 4x> <pack in the making> <index> <most entries it will ever have>     like "remaster", but adds to what is there. The data is safe on the disk before
+//                                                       the index says so: killed at any moment, the next run cuts off what the index does not know and goes on
+//   texhd fecha <pack in the making> <index>            writes the table at its head: now it is a pack
 // Files with 1 level (menus, HUD) become 2x, the others 4x.
 #include <windows.h>
 #include <wincodec.h>
+#include <io.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -110,13 +116,24 @@ static bool build(const Tex& t, const string& dir, Img& out, float g, Img* plain
     Img ud = enlarge(df, 4, wx, wy); for (size_t i = 0; i < out.p.size(); i++) { const int c = i & 3; if (c == 3 && !al) { out.p[i] = 255; continue; } out.p[i] = min(max((out.p[i] + ud.p[i]) * g + base.p[i] * (1 - g), 0.f), 255.f); }
     if (nm) renorm(out, base); if (plain) { *plain = base; } return true; }
 
+#pragma pack(push, 1)
+struct Rec { u64 key, off; u32 bytes; uint16_t w, h, gw, gh; u8 fmt, levels; uint16_t z0; u32 z1; };
+#pragma pack(pop)
+// the entries whose data is all there
+static vector<Rec> index_read(const char* index, const char* pack, u64& end) { vector<u8> b = slurp(index); vector<Rec> r(b.size() / sizeof(Rec)); if (!r.empty()) memcpy(r.data(), b.data(), r.size() * sizeof(Rec)); WIN32_FILE_ATTRIBUTE_DATA a = {}; const u64 have = GetFileAttributesExA(pack, GetFileExInfoStandard, &a) ? (u64)a.nFileSizeHigh << 32 | a.nFileSizeLow : 0;
+    vector<Rec> k; for (Rec& x : r) if (x.bytes && x.off >= 16 && x.off + x.bytes <= have) { k.push_back(x); end = max(end, x.off + x.bytes); } return k; }
+static bool safe(FILE* f) { return !ferror(f) && !fflush(f) && !_commit(_fileno(f)); }
+
 int main(int n, char** v) {
-    if (n < 5) return printf("see the head of texhd.cpp\n"), 1; const string cmd = v[1], raw = v[2]; vector<Tex> T = load(raw, v[3]); atomic<int> bad{0}, done{0}; mutex mu; CoInitializeEx(0, COINIT_MULTITHREADED); if (cmd != "pacote" && cmd != "remaster") CreateDirectoryA(v[n > 5 ? 5 : 4], 0);
+    if (n == 4 && !strcmp(v[1], "fecha")) { u64 end = 0; map<u64, Rec> E; for (Rec& x : index_read(v[3], v[2], end)) E[x.key] = x; FILE* f = fopen(v[2], "r+b"); if (!f || E.empty()) return printf("nothing to close\n"), 1; u64 first = ~0ull; for (auto& x : E) first = min(first, x.second.off);
+        const u32 c = (u32)E.size(), z = 0; if (16 + (u64)c * sizeof(Rec) > first) return printf("the table does not fit\n"), 1; fwrite("IFTEXHD1", 1, 8, f); fwrite(&c, 4, 1, f); fwrite(&z, 4, 1, f); for (auto& x : E) fwrite(&x.second, sizeof(Rec), 1, f);
+        const bool ok = safe(f); fclose(f); printf("%u textures, %.0f MB\n", c, end / 1e6); return !ok; }
+    if (n < 5) return printf("see the head of texhd.cpp\n"), 1; const string cmd = v[1], raw = v[2]; vector<Tex> T = load(raw, v[3]); atomic<int> bad{0}, done{0}; mutex mu; CoInitializeEx(0, COINIT_MULTITHREADED); if (cmd == "grupos") { for (Tex& t : T) { const Kind k = kind_of(t.name); printf("%s %u\n", t.sha.c_str(), k.m == M_FAR ? 0u : k.seed); } return 0; } if (cmd != "pacote" && cmd != "remaster" && cmd != "acrescenta") CreateDirectoryA(v[n > 5 ? 5 : 4], 0);
     if (cmd == "preparar") { par(T.size(), [&](size_t i) { Tex& t = T[i]; t.raw = slurp(raw + "/" + t.sha + ".tex"); Img m = decode(t); const bool wx = tiles(m, true), wy = tiles(m, false), al = alpha_says(m); if (al) bleed(m); const int W = t.w + 2 * PAD, H = t.h + 2 * PAD;
             for (int a = 0; a < (al ? 2 : 1); a++) { vector<u8> o((size_t)W * H * 3); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { const float* q = m.at(idx(x - PAD, t.w, wx), idx(y - PAD, t.h, wy)); u8* d = &o[((size_t)y * W + x) * 3]; for (int k = 0; k < 3; k++) d[k] = b8(a ? q[3] : q[2 - k]); } if (!png_write(string(v[4]) + "/" + t.sha + (a ? "_a.png" : ".png"), o, W, H)) bad++; } done++; }); printf("%d prepared, %d failed\n", (int)done, (int)bad); return bad != 0; }
     if (cmd == "ver") { par(T.size(), [&](size_t i) { Tex& t = T[i]; t.raw = slurp(raw + "/" + t.sha + ".tex"); Img o, p; if (!build(t, v[4], o, n > 6 ? (float)atof(v[6]) : 1.f, &p)) { bad++; return; } vector<u8> e; encode(o, t.fmt & 0x9F, e); Tex z = t; z.w *= 4; z.h *= 4; z.raw = e; Img r = decode(z); const int w = min(o.w, 1024), h = min(o.h, 1024); vector<u8> b((size_t)w * 2 * h * 3);
             for (int y = 0; y < h; y++) for (int x = 0; x < 2 * w; x++) { const float* q = x < w ? p.at(x, y) : r.at(x - w, y); static const bool A = getenv("VER_ALFA"); for (int k = 0; k < 3; k++) b[((size_t)y * 2 * w + x) * 3 + k] = b8(A ? q[3] : q[2 - k]); } png_write(string(v[5]) + "/" + t.name + "_" + t.sha.substr(0, 6) + ".png", b, 2 * w, h); }); printf("%zu, %d failed\n", T.size(), (int)bad); return 0; }
-    if (cmd == "remaster" || cmd == "verr") {   // texhd remaster <raw> <list> <folders of pictures a;b> <out.pak> <list of colour only>      texhd verr <raw> <list> <folders> <out folder>
+    const bool more = cmd == "acrescenta" && n > 7; if (cmd == "remaster" || cmd == "verr" || more) {   // texhd remaster <raw> <list> <folders of pictures a;b> <out.pak> <list of colour only>      texhd verr <raw> <list> <folders> <out folder>
         lin_init(); struct Grp { int w = 0, h = 0; Tex col{}; }; map<u32, Grp> G; for (Tex& t : T) { const Kind k = kind_of(t.name); if (k.k == 'x') continue; Grp& g = G[k.seed]; g.w = max(g.w, t.w * 4); g.h = max(g.h, t.h * 4); if (k.k == 'c' && t.w * t.h > g.col.w * g.col.h) g.col = t; }
         const string dirs = v[4];
         auto make = [&](Tex& t, Img& o, bool& nm, bool& al, Img* plain) { t.raw = slurp(raw + "/" + t.sha + ".tex"); if (t.raw.empty()) return false; const Kind k = kind_of(t.name); Img src = decode(t); nm = normal_map(t, src); al = alpha_says(src); bool dif = false; if (!build(t, dirs, o, 1.f, plain, &dif)) return false; const Grp g = G[k.seed]; Fld d; bool has = false;
@@ -125,15 +142,22 @@ int main(int n, char** v) {
         if (cmd == "verr") { par(T.size(), [&](size_t i) { Tex& t = T[i]; Img o, p; bool nm, al; if (!make(t, o, nm, al, &p)) { bad++; return; } vector<u8> e; encode(o, t.fmt & 0x9F, e); Tex z = t; z.w *= 4; z.h *= 4; z.raw = e; Img r = decode(z); const int w = min(o.w, 1024), h = min(o.h, 1024); vector<u8> b((size_t)w * 2 * h * 3);
                 for (int y = 0; y < h; y++) for (int x = 0; x < 2 * w; x++) { const float* q = x < w ? p.at(x, y) : r.at(x - w, y); for (int k = 0; k < 3; k++) b[((size_t)y * 2 * w + x) * 3 + k] = b8(q[2 - k]); } png_write(string(v[5]) + "/" + t.name + "_" + t.sha.substr(0, 6) + ".png", b, 2 * w, h); }); printf("%zu, %d failed\n", T.size(), (int)bad); return 0; }
 #pragma pack(push, 1)
-        struct Ent { u64 key, off; u32 bytes; uint16_t w, h, gw, gh; u8 fmt, levels; uint16_t z0; u32 z1; };
+        typedef Rec Ent;
 #pragma pack(pop)
-        const float SH = s_env("NITIDEZ", .3f); map<u64, Ent> E; const string tmp = string(v[5]) + ".dados"; FILE* f = fopen(tmp.c_str(), "wb"); if (!f) return 1; u64 at = 0; const size_t n1 = T.size(); if (n > 6) { vector<Tex> C = load(raw, v[6]); T.insert(T.end(), C.begin(), C.end()); }
-        par(T.size(), [&](size_t i) { Tex& t = T[i]; Img o; bool nm = false, al = false; const int F = t.fmt & 0x9F, sc = i < n1 ? 4 : 1; if (sc == 4) { if (!make(t, o, nm, al, nullptr)) { bad++; return; } } else { t.raw = slurp(raw + "/" + t.sha + ".tex"); if (t.raw.empty()) { bad++; return; } o = decode(t); nm = normal_map(t, o); al = alpha_says(o); const Kind k = kind_of(t.name); if (nm || k.k != 'c') return; remaster(o, k, o.w, o.h, false, 1, nullptr, false); }
+        const float SH = s_env("NITIDEZ", .3f); map<u64, Ent> E; const string tmp = string(v[5]) + ".dados"; FILE* f; u64 at = 0; atomic<bool> full{false}; vector<Ent> fresh;
+        if (more) { at = 16 + (u64)atoi(v[7]) * sizeof(Ent); const vector<Ent> had = index_read(v[6], v[5], at); for (const Ent& x : had) E[x.key] = x;
+            if (had.size() * sizeof(Ent) != slurp(v[6]).size()) { const string t = string(v[6]) + ".tmp"; FILE* g = fopen(t.c_str(), "wb"); if (!g || fwrite(had.data(), sizeof(Ent), had.size(), g) != had.size() || !safe(g)) return printf("disk full\n"), 1; fclose(g); MoveFileExA(t.c_str(), v[6], MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }   // a line cut in half by a power cut
+            f = fopen(v[5], "r+b"); if (!f) f = fopen(v[5], "w+b"); if (!f || _chsize_s(_fileno(f), at) || _fseeki64(f, at, SEEK_SET)) return printf("disk full\n"), 1; }
+        else f = fopen(tmp.c_str(), "wb"); if (!f) return 1; const size_t n1 = T.size(); if (n > 6 && !more) { vector<Tex> C = load(raw, v[6]); T.insert(T.end(), C.begin(), C.end()); }
+        par(T.size(), [&](size_t i) { Tex& t = T[i]; Img o; bool nm = false, al = false; const int F = t.fmt & 0x9F, sc = i < n1 ? 4 : 1; if (full) return;
+            if (more) { t.raw = slurp(raw + "/" + t.sha + ".tex"); const u64 key = XXH3_64bits(t.raw.data(), min(t.raw.size(), (size_t)max(1, (t.w + 3) / 4) * max(1, (t.h + 3) / 4) * (F == 0x86 ? 8 : 16))); lock_guard<mutex> k(mu); if (E.count(key)) { done++; return; } }
+            if (sc == 4) { if (!make(t, o, nm, al, nullptr)) { bad++; return; } } else { t.raw = slurp(raw + "/" + t.sha + ".tex"); if (t.raw.empty()) { bad++; return; } o = decode(t); nm = normal_map(t, o); al = alpha_says(o); const Kind k = kind_of(t.name); if (nm || k.k != 'c') return; remaster(o, k, o.w, o.h, false, 1, nullptr, false); }
             const bool two = t.lv == 1 && sc == 4; const int lv = sc == 1 ? t.lv : t.lv + (two ? 1 : 2), first = sc == 1 ? 0 : two ? 1 : 2; if (two) o = smaller(o, nm, SH); vector<u8> d; Ent e = {}; e.w = (uint16_t)o.w; e.h = (uint16_t)o.h; size_t ro = 0; Tex g = t;
             for (int l = 0; l < lv; l++) { if (l) o = smaller(o, nm, l == 1 ? SH * .6f : SH); if (l >= first && al) { g.w = max(1, t.w >> (l - first)); g.h = max(1, t.h >> (l - first)); const size_t nb = (size_t)max(1, (g.w + 3) / 4) * max(1, (g.h + 3) / 4) * (F == 0x86 ? 8 : 16); if (ro + nb <= t.raw.size()) { g.raw.assign(t.raw.begin() + ro, t.raw.begin() + ro + nb); Img a = decode(g); if (a.w == o.w && a.h == o.h) for (size_t q = 3; q < a.p.size(); q += 4) o.p[q] = a.p[q]; } ro += nb; } encode(o, F, d); }
             const size_t l0 = (size_t)max(1, (t.w + 3) / 4) * max(1, (t.h + 3) / 4) * (F == 0x86 ? 8 : 16); e.key = XXH3_64bits(t.raw.data(), l0); e.bytes = (u32)d.size(); e.gw = (uint16_t)t.w; e.gh = (uint16_t)t.h; e.fmt = (u8)F; e.levels = (u8)lv;
-            lock_guard<mutex> k(mu); if (E.count(e.key)) return; e.off = at; at += d.size(); fwrite(d.data(), 1, d.size(), f); E[e.key] = e; vector<u8>().swap(t.raw); if (++done % 200 == 0) printf("%d\n", (int)done), fflush(stdout); });
-        fclose(f); f = fopen(v[5], "wb"); FILE* r = fopen(tmp.c_str(), "rb"); if (!f || !r) return 1; const u32 c = (u32)E.size(), z = 0; fwrite("IFTEXHD1", 1, 8, f); fwrite(&c, 4, 1, f); fwrite(&z, 4, 1, f); const u64 b0 = 16 + (u64)c * sizeof(Ent); for (auto& x : E) { x.second.off += b0; fwrite(&x.second, sizeof(Ent), 1, f); }
+            lock_guard<mutex> k(mu); if (E.count(e.key)) return; e.off = at; at += d.size(); if (fwrite(d.data(), 1, d.size(), f) != d.size()) { full = true; return; } E[e.key] = e; fresh.push_back(e); vector<u8>().swap(t.raw); if (++done % 200 == 0) printf("%d\n", (int)done), fflush(stdout); });
+        if (more) { if (full || !safe(f)) return printf("disk full\n"), 1; fclose(f); if (!fresh.empty()) { f = fopen(v[6], "ab"); if (!f || fwrite(fresh.data(), sizeof(Ent), fresh.size(), f) != fresh.size() || !safe(f)) return printf("disk full\n"), 1; fclose(f); } printf("%zu new, %d failed\n", fresh.size(), (int)bad); return 0; }
+        if (full) return printf("disk full\n"), 1; fclose(f); f = fopen(v[5], "wb"); FILE* r = fopen(tmp.c_str(), "rb"); if (!f || !r) return 1; const u32 c = (u32)E.size(), z = 0; fwrite("IFTEXHD1", 1, 8, f); fwrite(&c, 4, 1, f); fwrite(&z, 4, 1, f); const u64 b0 = 16 + (u64)c * sizeof(Ent); for (auto& x : E) { x.second.off += b0; fwrite(&x.second, sizeof(Ent), 1, f); }
         vector<u8> b(8 << 20); for (size_t k; (k = fread(b.data(), 1, b.size(), r)) > 0;) if (fwrite(b.data(), 1, k, f) != k) return printf("disk full\n"), 1; fclose(r); const bool ok = !fclose(f); remove(tmp.c_str()); printf("%u textures, %.0f MB, %d failed\n", c, (at + b0) / 1e6, (int)bad); return !ok; }
     if (cmd == "pacote") { const float g = n > 6 ? (float)atof(v[6]) : 1.f;
 #pragma pack(push, 1)

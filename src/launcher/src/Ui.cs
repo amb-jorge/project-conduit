@@ -54,6 +54,7 @@ namespace Launcher
     sealed class Stage : FrameworkElement
     {
         public const double W = 1280, H = 720;
+        TexMaker tex; public TexMaker Tex { get { return tex ?? (tex = new TexMaker(Cfg)); } } public TexMaker TexNow { get { return tex; } }      // TexNow: null if nobody asked yet
         Updates news; public Updates News { get { return news ?? (news = new Updates(Cfg)); } }      // made when first asked for: before that the engine's files may still be packed
         public readonly Config Cfg; public readonly bool Still;       // Still: no motion (--shot)
         public Family Input = Family.Keyboard; public IList<PadState> Pads = new PadState[0]; public PadService Service;
@@ -252,7 +253,12 @@ namespace Launcher
                 var q = new Queue<string>(keys.Split(',')); var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
                 tick.Tick += (s, e) => { Nav n; if (q.Count == 0) tick.Stop(); else if (Enum.TryParse(q.Dequeue(), true, out n)) st.Do(n, Family.Keyboard); }; Loaded += (s, e) => tick.Start();
             }
-            Closed += (s, e) => pads.Stop();
+            if (o.Keys != null)
+            {
+                var k = new Queue<string>(o.Keys.Split(',')); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+                t.Tick += (s, e) => { if (k.Count == 0) { t.Stop(); return; } string x = k.Dequeue(); double w; if (double.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w)) { t.Interval = TimeSpan.FromSeconds(w); return; } t.Interval = TimeSpan.FromSeconds(0.5); Nav n; if (Enum.TryParse(x, true, out n)) st.Do(n, st.Input); }; Loaded += (s, e) => t.Start();
+            }
+            Closed += (s, e) => { pads.Stop(); if (st.TexNow != null) st.TexNow.Pause(); };
             SourceInitialized += (s, e) => { hwnd = new WindowInteropHelper(this).Handle; HwndSource.FromHwnd(hwnd).AddHook(Hook); };
         }
 
@@ -396,7 +402,7 @@ namespace Launcher
 
         void Start(bool bench)
         {
-            pads.Pause(); Session s;
+            pads.Pause(); Session s; if (st.TexNow != null) st.TexNow.Hold();      // the game has the graphics card for itself
             try
             {
                 var o = new Options { Unlimited = bench, Test = bench, Extra = opt.Extra };
@@ -413,7 +419,7 @@ namespace Launcher
 
         void Ended(Session s)
         {
-            launching = false; cfg.Reload();
+            launching = false; cfg.Reload(); if (st.TexNow != null) st.TexNow.Resume();
             double t; double.TryParse(cfg.Note("PLAY_SECONDS"), out t); cfg.Note("PLAY_SECONDS", ((long)(t + s.Length.TotalSeconds)).ToString());
             Result r = null;
             if (s.Unlimited && (r = Result.Read(s.Err)) != null) { r.When = s.Start; r.Height = s.Height; r.Cpu = Host.Cpu; r.Gpu = Host.GpuShort; Result.Add(cfg.P.History, r); if (r.Test > 0) Share.Keep(cfg, r); }
@@ -509,6 +515,11 @@ namespace Launcher
                 case "atualizar": st.News.Demo(n.Contains(":") ? n.Split(':')[1] : "found"); return new UpdatePage();
                 case "trofeus": return new TrophyPage();
                 case "teste": return new BenchPage();
+                case "texturas": return new TexPage();
+                case "texturas-a-fazer": st.Tex.Pose(MakeState.Working, 0.342, 1240, 5021, 3420, L.S("tx.s.work")); return new TexPage();
+                case "texturas-pausa": st.Tex.Pose(MakeState.Paused, 0.342, 1240, 5021, -1, ""); return new TexPage();
+                case "texturas-erro": st.Tex.Pose(MakeState.Failed, 0.342, 1240, 5021, -1, "", L.F("tx.card", "vkQueueSubmit failed -4")); return new TexPage();
+                case "texturas-prontas": st.Tex.Pose(MakeState.Done, 1, 5021, 5021, 0, ""); return new TexPage();
                 case "enviar": Share.Keep(c, new Result { Height = 1440, Avg = 151.3, Low = 104.8, Test = 1, GpuShare = 12, Seconds = 80, SceneAvg = new[] { 189.6, 222.6, 184.1, 178.5, 176.5 }, SceneLow = new[] { 93.0, 101.7, 81.6, 86.8, 72.3 } }); return new SharePage();
                 case "erro": return new MessagePage(L.S("m.crash"), L.F("m.crash.d", "0xC0000005", L.F("min", 12)), new List<string> { c.P.Logs + "\\jogo_20261224_101500.err.txt" }, L.S("m.crash.e"), c.P.Logs);
                 case "falta": return new MessagePage(L.S("m.missing"), L.S("m.missing.d"), new List<string> { c.P.Exe, c.P.Eboot }, L.S("m.missing.e"), null);

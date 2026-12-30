@@ -30,6 +30,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
+Real-ESRGAN (realesrgan-ncnn-vulkan, 2022-04-24) by Xintao Wang, and the model 4xNomos8kSC by Philip Hofmann
+https://github.com/xinntao/Real-ESRGAN
+https://github.com/Phhofm/models/releases/tag/4xNomos8kSC
+
+texhd-models\, unmodified, downloaded only when the page "HD Textures" is started. Real-ESRGAN: BSD 3-Clause License. The model: Creative
+Commons Attribution 4.0 (CC BY 4.0), in the form of https://github.com/upscayl/custom-models.
+
+
 MFG-Unlocker 1.8.1 by dashdogy
 https://github.com/dashdogy/MFG-Unlocker
 

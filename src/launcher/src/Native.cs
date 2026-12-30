@@ -49,8 +49,24 @@ namespace Launcher
         }
         public static void Screen(out int w, out int h, out int hz)
         {
+            string test = Environment.GetEnvironmentVariable("LAUNCHER_SCREEN"); if (!string.IsNullOrEmpty(test)) { var t = test.Split('x'); w = int.Parse(t[0]); h = int.Parse(t[1]); hz = int.Parse(t[2]); return; }      // "1920x1080x60": to see another PC's
             var d = new DEVMODE(); d.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)); w = h = 0; hz = 60;
             if (EnumDisplaySettings(null, -1, ref d)) { w = d.dmPelsWidth; h = d.dmPelsHeight; hz = d.dmDisplayFrequency; }
+        }
+
+        [DllImport("d3d12.dll")] static extern int D3D12CreateDevice(IntPtr adapter, int level, ref Guid iid, out IntPtr device);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int Support(IntPtr me, int feature, ref int data, uint size);
+        /// <summary>Direct3D 12's answer to "which shaders": 0x66 = 6.6; 0x51 on a card without 6.0; 0 without Direct3D 12.</summary>
+        public static int ShaderModel()
+        {
+            var g = new Guid("189819f1-1db6-4b57-be54-1821339b85f7"); IntPtr d; if (D3D12CreateDevice(IntPtr.Zero, 0xB000, ref g, out d) < 0) return 0;      // ID3D12Device, feature level 11_0
+            try
+            {
+                var ask = (Support)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(d), 13 * IntPtr.Size), typeof(Support));      // CheckFeatureSupport
+                for (int v = 0x67; v >= 0x60; v--) { int m = v; if (ask(d, 7, ref m, 4) >= 0) return m; }       // D3D12_FEATURE_SHADER_MODEL; Windows refuses a number it does not know yet
+                return 0x51;
+            }
+            finally { Marshal.Release(d); }
         }
 
         /// <summary>The highest rate of the main screen at the size it has now.</summary>

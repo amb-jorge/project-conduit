@@ -24,7 +24,9 @@
 | Python, only if this PC has none | [Python Software Foundation](https://www.python.org) | PSF licence |
 | Clang, C++ library, CMake, Ninja, C# compiler and Windows SDK, only if this PC lacks them | Microsoft, with LLVM, Kitware and the Ninja authors | [Microsoft's licence for the Build Tools](https://go.microsoft.com/fwlink/?LinkId=2179911) and the notices of each |
 | numpy, Pillow, capstone | PyPI | BSD, MIT-CMU, BSD |
-| Models and programs for the [HD textures](docs/TEXTURES.md) | their pages are listed there | see each page |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (ncnn Vulkan program), for *HD Textures* in the launcher | Xintao Wang | BSD-3-Clause |
+| [4xNomos8kSC](https://github.com/Phhofm/models/releases/tag/4xNomos8kSC), the model it uses there, in the form of [upscayl/custom-models](https://github.com/upscayl/custom-models) | Philip Hofmann | CC BY 4.0 |
+| Models and programs for the [long way to the HD textures](docs/TEXTURES.md#the-long-way) | their pages are listed there | see each page |
 
 The launcher's *Components* page opens the licence of each component before the download.
 

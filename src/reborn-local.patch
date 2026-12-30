@@ -4891,7 +4891,7 @@ index 9359573..5ac19c0 100644
        for (int i = 0; i < ns; i++) if (seen[i] == method) { k = 1; break; }
        if (!k && ns < 96) { seen[ns++] = method;
 diff --git a/ps3recomp/libs/video/rsx_d3d12_backend.c b/ps3recomp/libs/video/rsx_d3d12_backend.c
-index 5a11167..7fefd96 100644
+index 5a11167..40c395e 100644
 --- a/ps3recomp/libs/video/rsx_d3d12_backend.c
 +++ b/ps3recomp/libs/video/rsx_d3d12_backend.c
 @@ -17,6 +17,7 @@
@@ -7490,6 +7490,29 @@ index 5a11167..7fefd96 100644
  
      s_d3d.frame_count++;
      { extern volatile long long g_fr_presents, g_fr_draws; g_fr_presents++; g_fr_draws += s_dbg_last_draws; }   /* v113 FRAMEREC */
+@@ -11599,17 +12758,17 @@ skip_dump_consider: ;
+         if (tnow - s_tt0 >= 1000 && s_d3d.hwnd) {
+             extern char g_rsx_title_base[128];
+             char tb[256];
+-            /* v228: show the size actually rendered (RES_SCALE backbuffer), not the guest's 1280x720 */
+-            if (s_bbw && (s_bbw != s_d3d.width || s_bbh != s_d3d.height))
+-                snprintf(tb, sizeof(tb), "%s | FPS: %.2f | draws: %u | %ux%u (game %ux%u)",
++            /* the size the game is drawn at, and the size an upscaler makes of it (it said the second and the PS3's own 1280x720, which told nobody anything) */
++            if (RBW && (BBW != RBW || BBH != RBH))
++                snprintf(tb, sizeof(tb), "%s | FPS: %.2f | draws: %u | %ux%u, upscaled to %ux%u",
+                          g_rsx_title_base,
+                          s_tframes * 1000.0 / (double)(tnow - s_tt0),
+-                         s_dbg_last_draws, BBW, BBH, s_d3d.width, s_d3d.height);
++                         s_dbg_last_draws, RBW, RBH, BBW, BBH);
+             else
+                 snprintf(tb, sizeof(tb), "%s | FPS: %.2f | draws: %u | %ux%u",
+                          g_rsx_title_base,
+                          s_tframes * 1000.0 / (double)(tnow - s_tt0),
+-                         s_dbg_last_draws, s_d3d.width, s_d3d.height);
++                         s_dbg_last_draws, RBW ? RBW : s_d3d.width, RBH ? RBH : s_d3d.height);
+             rf_set_title(tb);   /* v59: applied on the window thread */
+             s_tframes = 0;
+             s_tt0 = tnow;
 @@ -11750,7 +12909,7 @@ static void render_frame(void)
      rf_wait_idle();      /* one frame in flight */
      if (async) {
@@ -9131,7 +9154,7 @@ index 5a11167..7fefd96 100644
      if (s_d3d.swap_chain) s_d3d.swap_chain->lpVtbl->Release(s_d3d.swap_chain);
      if (s_d3d.cmd_queue) s_d3d.cmd_queue->lpVtbl->Release(s_d3d.cmd_queue);
 diff --git a/ps3recomp/libs/video/rsx_dlss.cpp b/ps3recomp/libs/video/rsx_dlss.cpp
-index a5458e4..c371a47 100644
+index a5458e4..392f530 100644
 --- a/ps3recomp/libs/video/rsx_dlss.cpp
 +++ b/ps3recomp/libs/video/rsx_dlss.cpp
 @@ -34,8 +34,16 @@
@@ -9151,7 +9174,7 @@ index a5458e4..c371a47 100644
  #pragma comment(lib, "d3d12.lib")
  #pragma comment(lib, "d3dcompiler.lib")
  
-@@ -49,21 +57,74 @@ struct Cfg {
+@@ -49,21 +57,75 @@ struct Cfg {
      float mipbias = -1.0f, jsign = 1.0f;
      int mipbias_set = 0;     /* DLSS_MIPBIAS given (else log2(render / output) - 1) */
      int preset = 0;          /* NVSDK_NGX_DLSS_Hint_Render_Preset value, 0 = default */
@@ -9206,7 +9229,8 @@ index a5458e4..c371a47 100644
 +    IDXGIFactory1* fa = nullptr; if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&fa)))) return m;
 +    IDXGIAdapter1* a = nullptr;
 +    for (UINT i = 0; fa->EnumAdapters1(i, &a) != DXGI_ERROR_NOT_FOUND; i++) { DXGI_ADAPTER_DESC1 d = {}; a->GetDesc1(&d); a->Release();
-+        if (!(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) m |= d.VendorId == 0x10DE ? 1 : d.VendorId == 0x8086 ? 2 : d.VendorId == 0x1002 ? 4 : 0; }
++        /* DLSS wants the tensor cores of an RTX card; a GTX or an MX says it is NVIDIA's and has none */
++        if (!(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) m |= d.VendorId == 0x10DE ? (wcsstr(d.Description, L"RTX") ? 1 | 8 : 1) : d.VendorId == 0x8086 ? 2 : d.VendorId == 0x1002 ? 4 : 0; }
 +    fa->Release(); return m;
 +}
 +
@@ -9230,7 +9254,7 @@ index a5458e4..c371a47 100644
  
  void cfg_load()
  {
-@@ -73,10 +134,12 @@ void cfg_load()
+@@ -73,10 +135,12 @@ void cfg_load()
       * fsr_native|fsr_quality|fsr_balanced|fsr_performance> (settings.ini); explicit DLSS / FSR env still wins. */
      {   const char* u = getenv("UPSCALER");
          const char* d0 = getenv("DLSS"); const char* f0 = getenv("FSR");
@@ -9244,7 +9268,7 @@ index a5458e4..c371a47 100644
          }
      }
      const char* e = getenv("DLSS");
-@@ -114,12 +177,37 @@ void cfg_load()
+@@ -114,12 +178,37 @@ void cfg_load()
          if ((e = getenv("FSR_SHARPNESS")) && *e) { g.fsr_sharp = (float)atof(e); if (g.fsr_sharp < 0) g.fsr_sharp = 0; if (g.fsr_sharp > 1) g.fsr_sharp = 1; }
          if ((e = getenv("FSR_VERSION")) && *e) { strncpy(g.fsr_ver, e, sizeof g.fsr_ver - 1); }
      }
@@ -9255,8 +9279,8 @@ index a5458e4..c371a47 100644
 +    }
 +    if ((e = getenv("FSR_FG")) && *e && *e != '0' && _stricmp(e, "off") != 0) g.fg = *e >= '2' && *e <= '4' ? *e - '0' : *e >= '5' && *e <= '7' ? (s_mfg ? *e - '3' : 2) : 1;
 +#ifdef PS3RECOMP_XESS
-+    if (g.mode && g.backend == 0 && !(gpu_makers() & 1)) {
-+        g.backend = 2; fprintf(stderr, "[DLSS] no NVIDIA card here: Intel XeSS instead%c", 10); }
++    if (g.mode && g.backend == 0 && !(gpu_makers() & 8)) {
++        g.backend = 2; fprintf(stderr, "[DLSS] no NVIDIA RTX card here: Intel XeSS instead%c", 10); }
 +#endif
 +    /* a maker this build was made without: another one that is here, else nothing (the size the game is drawn at depends on it) */
 +    if (g.fg == 1 && !(built() & 4)) { g.fg = built() & 2 ? 2 : 0; fprintf(stderr, "[FSR] not in this build: frame generation %s%c", g.fg ? "by XeSS" : "off", 10); }
@@ -9266,7 +9290,7 @@ index a5458e4..c371a47 100644
 +        fprintf(stderr, "[%s] frame generation without an upscaler: Native AA is turned on for it%c", s_mfg ? "DLSS" : g.fg == 1 ? "FSR" : "XeSS", 10);
 +    }
 +    if (g.mode && !(built() & (g.backend == 1 ? 4 : g.backend == 2 ? 2 : 1))) {
-+        const int b = built() & 2 ? 2 : built() & 4 ? 1 : (built() & 1) && (gpu_makers() & 1) ? 0 : -1;
++        const int b = built() & 2 ? 2 : built() & 4 ? 1 : (built() & 1) && (gpu_makers() & 8) ? 0 : -1;
 +        fprintf(stderr, "[%s] not in this build: %s%c", g.backend == 1 ? "FSR" : g.backend == 2 ? "XeSS" : "DLSS", b == 2 ? "XeSS instead" : b == 1 ? "FSR instead" : b == 0 ? "DLSS instead" : "no upscaler", 10);
 +        if (b < 0) g.mode = g.fg = 0; else g.backend = b;
 +    }
@@ -9284,7 +9308,7 @@ index a5458e4..c371a47 100644
  #ifdef PS3RECOMP_NGX
  NVSDK_NGX_Parameter* s_params = nullptr;
  NVSDK_NGX_Handle* s_feature = nullptr;
-@@ -135,11 +223,7 @@ ffxContext s_ffx = nullptr;
+@@ -135,11 +224,7 @@ ffxContext s_ffx = nullptr;
  /* frame generation: AMD's swap chain proxy (wraps the port's swap chain) + the generation context */
  ffxContext s_fg_sc = nullptr, s_fg = nullptr;
  IDXGISwapChain4* s_fg_swap = nullptr;
@@ -9296,7 +9320,7 @@ index a5458e4..c371a47 100644
  const char* s_fg_provider = "?";
  
  /* amd_fidelityfx_loader_dx12.dll next to the exe, else in ..\\..\\fsr-sdk\\Kits\\FidelityFX\\signedbin (FSR_DLL_DIR overrides). That
-@@ -175,6 +259,64 @@ int ffx_load()
+@@ -175,6 +260,64 @@ int ffx_load()
      return ok;
  }
  #endif
@@ -9361,7 +9385,7 @@ index a5458e4..c371a47 100644
  uint32_t s_feat_w = 0, s_feat_h = 0;
  uint32_t s_render_w = 0, s_render_h = 0;   /* the size the game renders at */
  uint32_t s_out_w = 0, s_out_h = 0;         /* the size DLSS writes (the backbuffer); larger when upscaling */
-@@ -183,7 +325,7 @@ inline bool upscaling() { return s_out_w != s_render_w || s_out_h != s_render_h;
+@@ -183,7 +326,7 @@ inline bool upscaling() { return s_out_w != s_render_w || s_out_h != s_render_h;
  
  void fail(const char* what, long long code)
  {
@@ -9370,7 +9394,7 @@ index a5458e4..c371a47 100644
      s_failed = 1;
  }
  
-@@ -196,10 +338,13 @@ float halton(int i, int b)
+@@ -196,10 +339,13 @@ float halton(int i, int b)
  }
  uint32_t s_rec_jidx = 0;                 /* presented frames handed off so far (record side) */
  void jitter_px(uint32_t k, float* jx, float* jy)
@@ -9385,7 +9409,7 @@ index a5458e4..c371a47 100644
  }
  
  /* ---------------------------------------------------------------- per-batch state (record -> exec) */
-@@ -225,11 +370,27 @@ std::map<uint32_t, uint32_t> s_zeta_votes;
+@@ -225,11 +371,27 @@ std::map<uint32_t, uint32_t> s_zeta_votes;
   * two frames is how far every STATIC object's c259 (its position relative to the camera) shifted: t_prev - t_cur.
   * Objects are matched across frames by program, material, vertex count and orientation (c256..c258); the shift
   * most of them agree on wins, so moving cars and people do not disturb it. */
@@ -9417,7 +9441,7 @@ index a5458e4..c371a47 100644
  
  uint64_t fnv(const void* p, size_t n, uint64_t h = 1469598103934665603ull)
  {
-@@ -244,20 +405,20 @@ void cam_note(const rsx_dlss_draw_info* di)
+@@ -244,20 +406,20 @@ void cam_note(const rsx_dlss_draw_info* di)
      if (!di->cuse || !di->consts) return;
      const float* c = di->consts;
      if (uses(di->cuse, 263) && uses(di->cuse, 264) && uses(di->cuse, 265) && uses(di->cuse, 266)) {
@@ -9450,7 +9474,7 @@ index a5458e4..c371a47 100644
      }
  }
  
-@@ -266,19 +427,19 @@ void cam_finish(Batch& b)
+@@ -266,19 +428,19 @@ void cam_finish(Batch& b)
  {
      b.cam_valid = 0; b.delta_valid = 0;
      const CamVote* best = nullptr; uint32_t total = 0;
@@ -9478,7 +9502,7 @@ index a5458e4..c371a47 100644
          }
          if (d.size() >= 8) {   /* the shift most matched objects agree on (within 0.5 cm) */
              size_t bi = 0, bn = 0;
-@@ -287,6 +448,7 @@ void cam_finish(Batch& b)
+@@ -287,6 +449,7 @@ void cam_finish(Batch& b)
                  for (const auto& e : d)
                      if (fabsf(e[0] - d[i][0]) < 0.5f && fabsf(e[1] - d[i][1]) < 0.5f && fabsf(e[2] - d[i][2]) < 0.5f) n++;
                  if (n > bn) { bn = n; bi = i; }
@@ -9486,7 +9510,7 @@ index a5458e4..c371a47 100644
              }
              if (bn >= 6 && bn * 3 >= d.size()) {
                  double s[3] = {0, 0, 0}; size_t n = 0;
-@@ -304,9 +466,9 @@ void cam_finish(Batch& b)
+@@ -304,9 +467,9 @@ void cam_finish(Batch& b)
              nlog++;
          }
      }
@@ -9498,7 +9522,7 @@ index a5458e4..c371a47 100644
  }
  
  /* ---------------------------------------------------------------- probe (one gameplay frame's constants) */
-@@ -760,10 +922,32 @@ int ngx_create(ID3D12GraphicsCommandList* cl)
+@@ -760,10 +923,32 @@ int ngx_create(ID3D12GraphicsCommandList* cl)
      return 1;
  }
  #endif
@@ -9532,7 +9556,7 @@ index a5458e4..c371a47 100644
  #endif
  #ifdef PS3RECOMP_NGX
      if (!g.backend) return ngx_create(cl);
-@@ -811,8 +995,24 @@ void rsx_dlss_device_init(ID3D12Device* dev, uint32_t render_w, uint32_t render_
+@@ -811,8 +996,24 @@ void rsx_dlss_device_init(ID3D12Device* dev, uint32_t render_w, uint32_t render_
          s_jphases = ph > 64.0f ? 64u : ph < 16.0f ? 16u : (uint32_t)ceilf(ph);
      }
      if (g.probe) { s_pskip = g.probe; fprintf(stderr, "[DLSS] probe armed: frame after %d gameplay frames%c", g.probe, 10); }
@@ -9558,7 +9582,7 @@ index a5458e4..c371a47 100644
      if (g.backend) {
  #ifdef PS3RECOMP_FFX
          if (!ffx_load()) { fprintf(stderr, "[FSR] -- off%c", 10); s_failed = 1; return; }
-@@ -866,7 +1066,9 @@ void rsx_dlss_device_init(ID3D12Device* dev, uint32_t render_w, uint32_t render_
+@@ -866,7 +1067,9 @@ void rsx_dlss_device_init(ID3D12Device* dev, uint32_t render_w, uint32_t render_
  #endif
  }
  
@@ -9569,7 +9593,7 @@ index a5458e4..c371a47 100644
  int rsx_dlss_upscaling(void) { return rsx_dlss_active() && upscaling(); }
  int rsx_dlss_probe_on(void) { cfg_load(); return g.probe && s_pstate < 2; }
  float rsx_dlss_mip_bias(void) { cfg_load(); return (g.mode && !s_failed) ? g.mipbias : 0.0f; }
-@@ -906,16 +1108,71 @@ void rsx_dlss_note_draw(const rsx_dlss_draw_info* di, int qualifies)
+@@ -906,16 +1109,71 @@ void rsx_dlss_note_draw(const rsx_dlss_draw_info* di, int qualifies)
      s_rec.last_q = di->rec_index;
      s_rec.composite = 0xFFFFFFFFu;   /* the scene went on after a candidate */
      s_zeta_votes[di->zeta_off]++;
@@ -9600,7 +9624,7 @@ index a5458e4..c371a47 100644
 +    else { _snwprintf(dll, MAX_PATH, L"%ls\\mfg\\MFGUnlocker.dll", dir); dll[MAX_PATH - 1] = 0;
 +        if (GetFileAttributesW(dll) == INVALID_FILE_ATTRIBUTES) { _snwprintf(dll, MAX_PATH, L"%ls\\..\\..\\mfg-unlocker\\MFGUnlocker.dll", dir); dll[MAX_PATH - 1] = 0; } }
 +    if (GetFileAttributesW(dll) == INVALID_FILE_ATTRIBUTES) { fprintf(stderr, "[MFG] %ls is not there (removed by an antivirus?): Intel's frame generation instead%c", dll, 10); return; }
-+    if (!(gpu_makers() & 1) && !(force && *force == '1')) { fprintf(stderr, "[MFG] no NVIDIA card here: Intel's frame generation instead%c", 10); return; }
++    if (!(gpu_makers() & 8) && !(force && *force == '1')) { fprintf(stderr, "[MFG] no NVIDIA RTX card here: Intel's frame generation instead%c", 10); return; }
 +    if (rsx_mfg_old_driver() && !(force && *force == '1')) { fprintf(stderr, "[MFG] driver too old: the mod is not loaded, Intel's frame generation instead%c", 10); return; }
 +    /* what the menu chose, in the mod's own files; everything else in them stays as its menu left it */
 +    wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\MFG-Unlocker", dir); p[MAX_PATH - 1] = 0; CreateDirectoryW(p, nullptr);
@@ -9644,7 +9668,7 @@ index a5458e4..c371a47 100644
      s_exec = s_rec;
      uint32_t best = 0, bz = 0;
      for (const auto& v : s_zeta_votes) if (v.second > best) { best = v.second; bz = v.first; }
-@@ -931,6 +1188,12 @@ void rsx_dlss_handoff(int present)
+@@ -931,6 +1189,12 @@ void rsx_dlss_handoff(int present)
      }
  }
  
@@ -9657,7 +9681,7 @@ index a5458e4..c371a47 100644
  uint32_t rsx_dlss_exec_zeta(void) { return s_exec.zeta; }
  uint32_t rsx_dlss_exec_last_scene_draw(void) { return rsx_dlss_active() ? s_exec.last_q : 0xFFFFFFFFu; }
  uint32_t rsx_dlss_exec_composite_draw(void) { return rsx_dlss_active() ? s_exec.composite : 0xFFFFFFFFu; }
-@@ -1002,6 +1265,17 @@ namespace {
+@@ -1002,6 +1266,17 @@ namespace {
  int s_hist_ok = 0;   /* DLSS history belongs to an unbroken run of gameplay frames */
  int s_last_reset = 1; float s_last_dt = 16.6f;   /* this frame's upscaler reset flag and frame time, for frame generation */
  
@@ -9675,7 +9699,7 @@ index a5458e4..c371a47 100644
  void bind_compute(ID3D12GraphicsCommandList* cl, const float* k)
  {
      ID3D12DescriptorHeap* heaps[] = { s_heap };
-@@ -1131,8 +1405,22 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
+@@ -1131,8 +1406,22 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
          if (!f.QuadPart) QueryPerformanceFrequency(&f);
          dt_ms = t0.QuadPart ? (float)((double)(t.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart) : 16.6f;
          t0 = t; }
@@ -9699,7 +9723,7 @@ index a5458e4..c371a47 100644
          float nearp = 10.0f, farp = 100000.0f, fov = 1.0f;
          if (s_exec.cam_valid) cam_planes(s_exec.cam, &nearp, &farp, &fov);
          { static int n = 0; if (n++ == 0) fprintf(stderr, "[FSR] camera: near %.3f, far %.1f, vertical fov %.1f deg%c", nearp, farp, fov * 57.29578f, 10); }
-@@ -1178,9 +1466,9 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
+@@ -1178,9 +1467,9 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
          }
      }
  #endif
@@ -9711,7 +9735,7 @@ index a5458e4..c371a47 100644
          if (!s_hudless) {
              s_hudless = make_tex(DXGI_FORMAT_R8G8B8A8_UNORM, ow, oh, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST);
              s_hudless_st = D3D12_RESOURCE_STATE_COPY_DEST;
-@@ -1233,6 +1521,17 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
+@@ -1233,6 +1522,17 @@ int dlss_frame(ID3D12GraphicsCommandList* cl, ID3D12Resource* bb)
      return 1;
  }
  } // namespace
@@ -9729,7 +9753,7 @@ index a5458e4..c371a47 100644
  
  #ifdef PS3RECOMP_FFX
  namespace {
-@@ -1294,6 +1593,111 @@ void fg_frame(ID3D12GraphicsCommandList* cl, int ran)
+@@ -1294,6 +1594,111 @@ void fg_frame(ID3D12GraphicsCommandList* cl, int ran)
  } // namespace
  #endif
  
@@ -9841,7 +9865,7 @@ index a5458e4..c371a47 100644
  /* FSR_FG=1: right after the port created its swap chain (before it takes the back buffers), replace it with AMD's
   * frame generation swap chain and create the generation context. *swap3 is the port's IDXGISwapChain3 and must be
   * its only reference: AMD's proxy releases it and makes a new swap chain on the same window. Returns 1 when the
-@@ -1301,6 +1705,16 @@ void fg_frame(ID3D12GraphicsCommandList* cl, int ran)
+@@ -1301,6 +1706,16 @@ void fg_frame(ID3D12GraphicsCommandList* cl, int ran)
  extern "C" int rsx_dlss_wrap_swapchain(void** swap3, ID3D12CommandQueue* queue)
  {
      cfg_load();
@@ -9858,7 +9882,7 @@ index a5458e4..c371a47 100644
  #ifdef PS3RECOMP_FFX
      if (!g.fg) return 0;
      if (!rsx_dlss_active()) { fprintf(stderr, "[FSR] frame generation needs DLSS or FSR on (their depth and motion vectors) -- off%c", 10); return 0; }
-@@ -1374,4 +1788,7 @@ extern "C" void rsx_dlss_frame_end(ID3D12GraphicsCommandList* cl, ID3D12Resource
+@@ -1374,4 +1789,7 @@ extern "C" void rsx_dlss_frame_end(ID3D12GraphicsCommandList* cl, ID3D12Resource
  #ifdef PS3RECOMP_FFX
      fg_frame(cl, ran);
  #endif
@@ -9867,7 +9891,7 @@ index a5458e4..c371a47 100644
 +#endif
  }
 diff --git a/ps3recomp/libs/video/rsx_dlss.h b/ps3recomp/libs/video/rsx_dlss.h
-index 3900edc..ab34d94 100644
+index 3900edc..e6d3844 100644
 --- a/ps3recomp/libs/video/rsx_dlss.h
 +++ b/ps3recomp/libs/video/rsx_dlss.h
 @@ -35,6 +35,9 @@
@@ -9887,7 +9911,7 @@ index 3900edc..ab34d94 100644
 +int   rsx_dlss_wanted(void);         /* an upscaler (or frame generation, which needs one) is asked for */
 +void  rsx_mfg_start(void);          /* FSR_FG=5..7: load MFG-Unlocker (before Direct3D) */
 +int   rsx_mfg_here(void);           /* its DLL is installed */
-+int   rsx_dlss_gpu_makers(void);     /* graphics cards in this PC: bit 0 NVIDIA, 1 Intel, 2 AMD */
++int   rsx_dlss_gpu_makers(void);     /* graphics cards in this PC: bit 0 NVIDIA, 1 Intel, 2 AMD, 3 an NVIDIA RTX (the ones with DLSS) */
  int   rsx_dlss_active(void);
 +int  rsx_dlss_overlap_ok(void);   /* a frame may be handed over while the GPU is still at the one before */
 +int  rsx_dlss_generating(void);   /* frame generation is running (whatever the maker) */
@@ -11302,7 +11326,7 @@ index 37f965c..9043b3e 100644
  
      /* i runs A, R, G, B -- the crossbar's field order, LSB first. */
 diff --git a/ps3recomp/libs/video/rsx_ui_overlay.c b/ps3recomp/libs/video/rsx_ui_overlay.c
-index c9f0089..8f25dfd 100644
+index c9f0089..b619618 100644
 --- a/ps3recomp/libs/video/rsx_ui_overlay.c
 +++ b/ps3recomp/libs/video/rsx_ui_overlay.c
 @@ -10,6 +10,9 @@
@@ -11426,9 +11450,21 @@ index c9f0089..8f25dfd 100644
      if (s_menu_open) return 1;                   /* v194: the settings menu owns the pad */
      if (s_tr_open) return 1;                     /* F10 trainer page owns the pad */
      if (s_tr_close_ms && GetTickCount64() - s_tr_close_ms < 250) return 1;
-@@ -206,6 +252,20 @@ static unsigned read_input(HWND hwnd)
+@@ -190,7 +236,7 @@ int uiov_pad_gate(void)
+ }
+ 
+ /* ---------------- input ---------------- */
+-enum { IN_OK = 1, IN_BACK = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_TAB = 16, IN_UP = 32, IN_DOWN = 64, IN_SELECT = 128 };
++enum { IN_OK = 1, IN_BACK = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_TAB = 16, IN_UP = 32, IN_DOWN = 64, IN_SELECT = 128, IN_PREV = 256, IN_NEXT = 512 };   /* PREV, NEXT: the page before and after (L1, R1; Q, E) */
+ static unsigned read_input(HWND hwnd)
+ {
+     unsigned b = 0;
+@@ -205,12 +251,30 @@ static unsigned read_input(HWND hwnd)
+         if ((w & XINPUT_GAMEPAD_DPAD_UP) || st.Gamepad.sThumbLY > 16000) b |= IN_UP;
          if ((w & XINPUT_GAMEPAD_DPAD_DOWN) || st.Gamepad.sThumbLY < -16000) b |= IN_DOWN;
          if (w & XINPUT_GAMEPAD_BACK) b |= IN_SELECT;
++        if (w & XINPUT_GAMEPAD_LEFT_SHOULDER) b |= IN_PREV;
++        if (w & XINPUT_GAMEPAD_RIGHT_SHOULDER) b |= IN_NEXT;
      }
 +#ifdef PS3RECOMP_SDL3
 +    /* The controllers cellPad reads through SDL3 (DualShock 4, DualSense...): without this they play the game but
@@ -11442,12 +11478,28 @@ index c9f0089..8f25dfd 100644
 +          if ((m & 0x0010) || sp[i].ly < 64)  b |= IN_UP;
 +          if ((m & 0x0040) || sp[i].ly > 192) b |= IN_DOWN;
 +          if (m & 0x0001) b |= IN_SELECT;
++          if (m & 0x0400) b |= IN_PREV;   if (m & 0x0800) b |= IN_NEXT;
 +      } }
 +#endif
      { extern volatile unsigned g_pad_file_held;   /* v219: PAD_FILE (unattended bench driver), PS3 button mask */
        const unsigned m = g_pad_file_held;
        if (m & 0x4000) b |= IN_OK;     if (m & 0x2000) b |= IN_BACK;
-@@ -229,6 +289,9 @@ static unsigned read_input(HWND hwnd)
+       if (m & 0x0080) b |= IN_LEFT;   if (m & 0x0020) b |= IN_RIGHT;
+       if (m & 0x0010) b |= IN_UP;     if (m & 0x0040) b |= IN_DOWN;
++      if (m & 0x0400) b |= IN_PREV;   if (m & 0x0800) b |= IN_NEXT;
+       if (m & 0x0001) b |= IN_SELECT; }
+     if (hwnd && GetForegroundWindow() == hwnd) {
+         #define K(vk) (GetAsyncKeyState(vk) & 0x8000)
+@@ -219,6 +283,8 @@ static unsigned read_input(HWND hwnd)
+         if (K(VK_LEFT) || K('A')) b |= IN_LEFT;
+         if (K(VK_RIGHT) || K('D')) b |= IN_RIGHT;
+         if (K(VK_TAB)) b |= IN_TAB;
++        if (K('Q')) b |= IN_PREV;
++        if (K('E')) b |= IN_NEXT;
+         if (K(VK_UP) || K('W')) b |= IN_UP;
+         if (K(VK_DOWN) || K('S')) b |= IN_DOWN;
+         #undef K
+@@ -229,6 +295,9 @@ static unsigned read_input(HWND hwnd)
  /* ---------------- geometry ---------------- */
  static UVert* s_v; static unsigned s_nv;
  static float s_k, s_vw;                    /* backbuffer px per virtual px, virtual width */
@@ -11457,7 +11509,7 @@ index c9f0089..8f25dfd 100644
  
  static void quad_uv(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1,
                      const float c0[4], const float c1[4], int horiz)
-@@ -237,8 +300,8 @@ static void quad_uv(float x0, float y0, float x1, float y1, float u0, float v0,
+@@ -237,8 +306,8 @@ static void quad_uv(float x0, float y0, float x1, float y1, float u0, float v0,
      /* c0 at top/left, c1 at bottom/right */
      const float* tl = c0; const float* tr = horiz ? c1 : c0; const float* bl = horiz ? c0 : c1; const float* br = c1;
      UVert q[4] = {
@@ -11468,7 +11520,7 @@ index c9f0089..8f25dfd 100644
      UVert* o = s_v + s_nv;
      o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[2]; o[4] = q[1]; o[5] = q[3];
      s_nv += 6;
-@@ -286,12 +349,38 @@ static void text_draw(const char* s, int n, float x, float y, float size, const
+@@ -286,12 +355,38 @@ static void text_draw(const char* s, int n, float x, float y, float size, const
          pen += g->adv * sc;
      }
  }
@@ -11509,7 +11561,7 @@ index c9f0089..8f25dfd 100644
      return g->adv * sc;
  }
  
-@@ -321,9 +410,125 @@ typedef struct { float x0, y0, x1, y1; } BtnRect;
+@@ -321,9 +416,125 @@ typedef struct { float x0, y0, x1, y1; } BtnRect;
  static BtnRect s_br[2];          /* last drawn button rects (mouse hit test), render thread only */
  static int s_nb;
  
@@ -11635,7 +11687,7 @@ index c9f0089..8f25dfd 100644
      const float cx = s_vw * 0.5f, cy = UIOV_VW_H * 0.5f;
      float c0[4], c1[4];
      static const float BLUE[3] = { 0.36f, 0.72f, 1.0f };
-@@ -358,7 +563,7 @@ static int build_dialog(const char* msg, int kind, int sel, float alpha, float g
+@@ -358,7 +569,7 @@ static int build_dialog(const char* msg, int kind, int sel, float alpha, float g
      /* buttons */
      const float isz = 30.0f, gap = 60.0f, lsz = 26.0f;
      int nb = kind == 2 ? 2 : 1;
@@ -11644,7 +11696,7 @@ index c9f0089..8f25dfd 100644
      unsigned ico[2] = { 0xF083u, 0xF080u };            /* cross, circle */
      float bw[2], tot = 0;
      for (int i = 0; i < nb; i++) { bw[i] = isz + 10.0f + text_width(lab[i], (int)strlen(lab[i]), lsz); tot += bw[i]; }
-@@ -388,14 +593,21 @@ static ID3D12Resource* s_vb[UIOV_FRAMES];
+@@ -388,14 +599,21 @@ static ID3D12Resource* s_vb[UIOV_FRAMES];
  static UVert* s_vbmap[UIOV_FRAMES];
  static unsigned s_vbi;
  
@@ -11668,7 +11720,7 @@ index c9f0089..8f25dfd 100644
      rg.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
      D3D12_ROOT_PARAMETER rp[2]; memset(rp, 0, sizeof rp);
      rp[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; rp[0].Constants.Num32BitValues = 4;
-@@ -420,26 +632,44 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -420,26 +638,44 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
  
      static const char vs[] =
          "cbuffer c : register(b0) { float4 so; };\n"
@@ -11722,7 +11774,7 @@ index c9f0089..8f25dfd 100644
      pd.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID; pd.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
      pd.RasterizerState.DepthClipEnable = TRUE;
      D3D12_RENDER_TARGET_BLEND_DESC* bd = &pd.BlendState.RenderTarget[0];
-@@ -453,7 +683,9 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -453,7 +689,9 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
      if (FAILED(hr)) { fprintf(stderr, "[uiov] PSO failed 0x%08lX\n", hr); return 0; }
  
      D3D12_DESCRIPTOR_HEAP_DESC hd = {0};
@@ -11733,7 +11785,7 @@ index c9f0089..8f25dfd 100644
      if (FAILED(dev->lpVtbl->CreateDescriptorHeap(dev, &hd, &IID_ID3D12DescriptorHeap, (void**)&s_heap))) { fprintf(stderr, "[uiov] heap failed\n"); return 0; }
  
      D3D12_HEAP_PROPERTIES hpd = {0}, hpu = {0}; hpd.Type = D3D12_HEAP_TYPE_DEFAULT; hpu.Type = D3D12_HEAP_TYPE_UPLOAD;
-@@ -471,6 +703,12 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -471,6 +709,12 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
      if (FAILED(s_tex_up->lpVtbl->Map(s_tex_up, 0, &nr, &m))) return 0;
      memcpy(m, s_pix, (size_t)s_aw * s_ah * 4);     /* 1024 * 4 = 4096-byte rows: already 256-aligned */
      s_tex_up->lpVtbl->Unmap(s_tex_up, 0, NULL);
@@ -11746,7 +11798,7 @@ index c9f0089..8f25dfd 100644
      free(s_pix); s_pix = NULL;
  
      D3D12_SHADER_RESOURCE_VIEW_DESC sv = {0};
-@@ -478,6 +716,10 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -478,6 +722,10 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
      sv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; sv.Texture2D.MipLevels = 1;
      D3D12_CPU_DESCRIPTOR_HANDLE ch; RSX_D3D12_CPU_HEAP_START(s_heap)(s_heap, &ch);
      dev->lpVtbl->CreateShaderResourceView(dev, s_tex, &sv, ch);
@@ -11757,7 +11809,7 @@ index c9f0089..8f25dfd 100644
  
      bdsc.Width = (UINT64)UIOV_MAX_VERTS * sizeof(UVert);
      for (int i = 0; i < UIOV_FRAMES; i++) {
-@@ -490,6 +732,158 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -490,6 +738,158 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
      return 1;
  }
  
@@ -11916,7 +11968,7 @@ index c9f0089..8f25dfd 100644
  /* Called by the D3D12 backend once per presented frame, with the backbuffer bound-able as RTV
   * and in RENDER_TARGET state. Leaves the command list with our root signature/heap bound;
   * the backend only copies/transitions afterwards and re-binds everything next frame. */
-@@ -504,8 +898,8 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
+@@ -504,8 +904,8 @@ static int gfx_init(ID3D12Device* dev, DXGI_FORMAT rtfmt)
   * the ones marked "restart" are read once at startup.
   * =========================================================================*/
  volatile int g_ui_fps_cap = -2;      /* -2 not set (launcher F7 behaviour), 0 off, 1 auto (v209), else fps -- infamous_clock_probe.h */
@@ -11927,7 +11979,7 @@ index c9f0089..8f25dfd 100644
  volatile int g_set_vsync = -1;       /* -1 env, 0/1 -- rsx_d3d12_backend.c present_sync_interval */
  extern volatile int g_win_fullscreen;   /* rsx_d3d12_backend.c window proc (F11) */
  extern volatile int g_fs_cutscene_open; /* runtime/ppu/ppu_fs.cpp: story-cutscene movies open right now */
-@@ -513,46 +907,113 @@ int (*volatile g_uiov_paused_fn)(void) = 0;
+@@ -513,46 +913,145 @@ int (*volatile g_uiov_paused_fn)(void) = 0;
  volatile unsigned long long g_pause_menu_built_ms = 0;   /* infamous-recomp/stubs.cpp: last time the pause menu was built */
  /* v195: set by the native pause-menu entries (stubs.cpp, script natives on the PPU thread): 1 = Settings, 2 = Quit Game */
  volatile int g_uiov_request = 0;
@@ -11999,16 +12051,17 @@ index c9f0089..8f25dfd 100644
 +     * build was made with (rsx_dlss_built); a row with nothing to choose is not shown. rsx_dlss.cpp reads UPSCALER / FSR_FG. */
 +#ifdef PS3RECOMP_DLSS
 +    /* menu_init takes out what the PC's graphics cards cannot do (DLSS without an NVIDIA one) and what this build was made without */
-+    { "UPSCALER",        "Upscaling",          1, 13, { "off", "dlaa", "dlss_quality", "dlss_balanced", "dlss_performance", "xess_native", "xess_quality", "xess_balanced", "xess_performance",
++    /* first whose, then how: UP_TECH and FG_TECH are not settings of their own, they choose among the values of the row below them (tech_*) */
++    { "UP_TECH",         "Upscaling",          1, 4, { "off", "dl", "xess", "fsr" }, { "Off", "NVIDIA DLSS", "Intel XeSS", "AMD FSR" }, "Aumento de escala", { "Desligado" } },
++    { "UPSCALER",        "Quality",            1, 13, { "off", "dlaa", "dlss_quality", "dlss_balanced", "dlss_performance", "xess_native", "xess_quality", "xess_balanced", "xess_performance",
 +                                                        "fsr_native", "fsr_quality", "fsr_balanced", "fsr_performance" },
-+                                                      { "Off", "NVIDIA DLAA", "DLSS Quality", "DLSS Balanced", "DLSS Performance", "XeSS Native AA", "XeSS Quality", "XeSS Balanced", "XeSS Performance",
-+                                                        "FSR Native AA", "FSR Quality", "FSR Balanced", "FSR Performance" },
-+      "Aumento de escala", { "Desligado", NULL, "DLSS Qualidade", "DLSS Equilibrado", "DLSS Desempenho", "XeSS AA nativo", "XeSS Qualidade", "XeSS Equilibrado", "XeSS Desempenho",
-+                             "FSR AA nativo", "FSR Qualidade", "FSR Equilibrado", "FSR Desempenho" } },
++                                                      { "Off", "Native (DLAA)", "Quality", "Balanced", "Performance", "Native", "Quality", "Balanced", "Performance", "Native", "Quality", "Balanced", "Performance" },
++      "Qualidade", { "Desligado", "Nativa (DLAA)", "Qualidade", "Equilibrado", "Desempenho", "Nativa", "Qualidade", "Equilibrado", "Desempenho", "Nativa", "Qualidade", "Equilibrado", "Desempenho" } },
 +    /* which of NVIDIA's models rebuilds the picture (DLSS_PRESET, rsx_dlss.cpp): E is the older and lighter one, 0.8 ms less of an RTX 3070 at 1440p */
 +    { "DLSS_PRESET",     "DLSS Model",         1, 2, { "0", "E" }, { "Best Picture", "Faster" }, "Modelo do DLSS", { "Melhor imagem", "Mais r\303\241pido" } },
 +    /* 5, 6, 7: NVIDIA's, by MFG-Unlocker (only with its DLL and an NVIDIA card) */
-+    { "FSR_FG",          "Frame Generation",   1, 8, { "0", "2", "3", "4", "1", "5", "6", "7" }, { "Off", "XeSS 2x", "XeSS 3x", "XeSS 4x", "FSR 2x", "DLSS 2x (mod)", "DLSS 3x (mod)", "DLSS 4x (mod)" }, "Gera\303\247\303\243o de frames", { "Desligada" } },
++    { "FG_TECH",         "Frame Generation",   1, 4, { "off", "dl", "xess", "fsr" }, { "Off", "NVIDIA DLSS (mod)", "Intel XeSS", "AMD FSR" }, "Gera\303\247\303\243o de frames", { "Desligada" } },
++    { "FSR_FG",          "Generated Rate",     1, 8, { "0", "2", "3", "4", "1", "5", "6", "7" }, { "Off", "2x", "3x", "4x", "2x", "2x", "3x", "4x" }, "Multiplicar por", { "Desligada" } },
  #endif
      /* v243K (from PR #25): game language (dialogue, subtitles, HUD); cellSysutil.c + infamous_lang.h read PS3_LANG */
      { "PS3_LANG",        "Language",           1, 12, { "english", "british", "french", "german", "italian", "spanish", "dutch", "polish", "portuguese", "russian", "korean", "chinese_t" },
@@ -12039,7 +12092,38 @@ index c9f0089..8f25dfd 100644
 +        if (ok) return k; }
 +    return ST_K;
 +}
-+static void rows_update(void) { s_rows_n = 0; for (int i = 0; i < MI_N; i++) if (style_of(s_mi[i].key) < 0 ? s_mi[i].n > 1 : s_mi[0].cur == ST_K) s_vis[s_rows_n++] = i; }
++/* ---- whose upscaler, then which quality; whose generated frames, then how many: 0 off, 1 NVIDIA, 2 Intel, 3 AMD */
++static int s_ut = -1, s_up = -1, s_dm = -1, s_ft = -1, s_fg = -1;   /* their rows of s_mi (menu_init) */
++static int tech_of(int i, int j) { const char c = s_mi[i].val[j][0]; return i == s_up ? (c == 'd' ? 1 : c == 'x' ? 2 : c == 'f' ? 3 : 0) : c == '0' ? 0 : c == '1' ? 3 : c >= '5' ? 1 : 2; }
++static int tech_now(int i) { return i < 0 ? 0 : tech_of(i, s_mi[i].cur); }
++static int tech_count(int i, int t) { int n = 0; for (int j = 0; i >= 0 && j < s_mi[i].n; j++) n += tech_of(i, j) == t; return n; }
++/* the k-th value of that maker, or its last one */
++static void tech_set(int i, int t, int k) { for (int j = 0; j < s_mi[i].n; j++) if (tech_of(i, j) == t) { s_mi[i].cur = j; if (!k--) break; } }
++static int tech_place(int i) { int k = 0; for (int j = 0; j < s_mi[i].cur; j++) k += tech_of(i, j) == tech_of(i, s_mi[i].cur); return k; }
++static void tech_sync(void)   /* the upper rows say what the lower ones hold */
++{
++    for (int q = 0; q < 2; q++) { const int a = q ? s_ft : s_ut, b = q ? s_fg : s_up; if (a < 0 || b < 0) continue;
++        static const char* const id[4] = { "off", "dl", "xess", "fsr" }; for (int j = 0; j < s_mi[a].n; j++) if (!strcmp(s_mi[a].val[j], id[tech_now(b)])) s_mi[a].cur = j; }
++}
++/* the pages, turned with L1 and R1 (Q and E) */
++#define TAB_N 4
++static int s_tab; static float s_tab_x[TAB_N][2]; static const float s_tab_y[2] = { 92.0f, 132.0f };
++static int tab_of(const char* k)
++{
++    static const char* const scr[] = { "FULLSCREEN", "PRESENT_VSYNC", "UI_FPS_CAP", "RES_SCALE", "ASPECT" }; static const char* const up[] = { "UP_TECH", "UPSCALER", "DLSS_PRESET", "FG_TECH", "FSR_FG" }; static const char* const own[] = { "KBM_GLYPHS", "PAD_MOUSE_SPEED", "PS3_LANG" };
++    for (int i = 0; i < 5; i++) if (!strcmp(k, scr[i])) return 0; for (int i = 0; i < 5; i++) if (!strcmp(k, up[i])) return 2; for (int i = 0; i < 3; i++) if (!strcmp(k, own[i])) return 3; return 1;
++}
++static const char* tab_name(int t) { return t == 0 ? TR("Display", "Ecr\303\243") : t == 1 ? TR("Graphics", "Gr\303\241ficos") : t == 2 ? TR("Upscaling", "Aumento de escala") : TR("Game", "Jogo"); }
++static int row_shows(int i)
++{
++    if (style_of(s_mi[i].key) >= 0) return s_mi[0].cur == ST_K;
++    if (i == s_up) return tech_now(s_up) != 0;
++    if (i == s_dm) return s_mi[i].n > 1 && tech_now(s_up) == 1;                       /* NVIDIA's models: only with DLSS */
++    if (i == s_fg) return tech_now(s_fg) && tech_count(s_fg, tech_now(s_fg)) > 1;     /* one choice is none */
++    return s_mi[i].n > 1;
++}
++static int tab_has(int t) { for (int i = 0; i < MI_N; i++) if (tab_of(s_mi[i].key) == t && row_shows(i)) return 1; return 0; }
++static void rows_update(void) { s_rows_n = 0; for (int i = 0; i < MI_N; i++) if (tab_of(s_mi[i].key) == s_tab && row_shows(i)) s_vis[s_rows_n++] = i; }
 +static int s_menu_inited, s_menu_sel, s_menu_confirm, s_menu_csel;
  static ULONGLONG s_menu_t_open;
  static unsigned s_menu_prev;
@@ -12070,7 +12154,7 @@ index c9f0089..8f25dfd 100644
  static int mi_match(const MItem* m, const char* v)
  {
      if (!v || !*v) return -1;
-@@ -560,44 +1021,106 @@ static int mi_match(const MItem* m, const char* v)
+@@ -560,47 +1059,118 @@ static int mi_match(const MItem* m, const char* v)
          if (!strcmp(m->val[i], v)) return i;
          if (!strcmp(m->key, "RES_SCALE") && fabs(atof(m->val[i]) - atof(v)) < 0.01) return i;
      }
@@ -12117,14 +12201,16 @@ index c9f0089..8f25dfd 100644
  static void menu_save(void)
  {
      FILE* f = fopen("settings.ini", "w");
-     if (!f) { fprintf(stderr, "[settings] could not write settings.ini\n"); return; }
+-    if (!f) { fprintf(stderr, "[settings] could not write settings.ini\n"); return; }
 -    fprintf(f, "; inFamous recomp settings (written by the in-game Settings menu, pause menu > Settings). Loaded at startup; overrides the launcher.\n");
 -    for (int i = 0; i < MI_N; i++) fprintf(f, "%s=%s\n", s_mi[i].key, s_mi[i].val[s_mi[i].cur]);
++    if (!f) { fprintf(stderr, "[settings] could not write settings.ini\n"); return; }   /* STYLE and the two _TECH rows are not settings */
 +    fprintf(f, "; Project Conduit settings (written by the in-game Settings menu, pause menu > Settings). Loaded at startup; overrides the launcher.\n");
-+    for (int i = 0; i < MI_N; i++) if (strcmp(s_mi[i].key, "STYLE")) fprintf(f, "%s=%s\n", s_mi[i].key, s_mi[i].val[s_mi[i].cur]); fprintf(f, "LOOK_V=2\n");
++    for (int i = 0; i < MI_N; i++) if (i && i != s_ut && i != s_ft) fprintf(f, "%s=%s\n", s_mi[i].key, s_mi[i].val[s_mi[i].cur]); fprintf(f, "LOOK_V=2\n");
      fclose(f);
      fprintf(stderr, "[settings] saved settings.ini\n");
  }
++static int s_ui_sm = 0;   /* the newest shader model of the card, 0x60 = 6.0; 0 = not known */
  static void menu_init(HWND hwnd)
  {
      s_menu_inited = 1;
@@ -12132,17 +12218,21 @@ index c9f0089..8f25dfd 100644
 +#ifdef PS3RECOMP_DLSS
 +    {   extern int rsx_mfg_here(void); extern int rsx_mfg_old_driver(void); extern int rsx_dlss_gpu_makers(void); extern int rsx_dlss_built(void); const int gm = rsx_dlss_gpu_makers(), bt = rsx_dlss_built();   /* bit 0 NVIDIA, 1 Intel */
 +        for (int i = 0; i < MI_N; i++) { MItem* m = &s_mi[i]; int k = 0;
-+            if (!strcmp(m->key, "DLSS_PRESET") && !((bt & 1) && (gm & 1))) m->n = 0;   /* NVIDIA only */
++            if (!strcmp(m->key, "DLSS_PRESET") && !((bt & 1) && (gm & 8))) m->n = 0;   /* NVIDIA RTX only */
 +            const int up = !strcmp(m->key, "UPSCALER"), fg = !strcmp(m->key, "FSR_FG"); if (!up && !fg) continue;
 +            for (int j = 0; j < m->n; j++) {
 +                if (up && j && !(bt & (m->val[j][0] == 'd' ? 1 : m->val[j][0] == 'x' ? 2 : 4))) continue;
 +                if (fg && j && !(bt & (m->val[j][0] == '1' ? 4 : 2))) continue;                   /* the mod stands in for Intel's */
-+                if (up && !(gm & 1) && !strncmp(m->val[j], "dl", 2)) continue;                       /* DLAA, DLSS */
-+                if (fg && m->val[j][0] >= '5' && !((gm & 1) && rsx_mfg_here())) continue;
++                if (up && !(gm & 8) && !strncmp(m->val[j], "dl", 2)) continue;                       /* DLAA, DLSS: an RTX card */
++                if (fg && m->val[j][0] >= '5' && !((gm & 8) && rsx_mfg_here() && !rsx_mfg_old_driver())) continue;   /* with an older driver the engine takes Intel's */
++                if (j && s_ui_sm && s_ui_sm < (m->val[j][0] == 'x' || (fg && m->val[j][0] >= '2' && m->val[j][0] <= '4') ? 0x64 : m->val[j][0] == 'f' || fg ? 0x62 : 0)) continue;   /* what XeSS and FSR ask of the card's shaders */
 +                if (fg && !(gm & 2) && (m->val[j][0] == '3' || m->val[j][0] == '4')) continue;      /* more than 2x: Intel Arc only */
 +                m->val[k] = m->val[j]; m->name[k] = m->name[j]; m->name_pt[k] = m->name_pt[j];
-+                if (fg && m->val[k][0] >= '5' && rsx_mfg_old_driver()) { static const char* const w[3] = { "DLSS 2x (driver 621.24+)", "DLSS 3x (driver 621.24+)", "DLSS 4x (driver 621.24+)" }; m->name[k] = w[(m->val[k][0] - '5') % 3]; m->name_pt[k] = NULL; }
 +                k++; }
++            m->n = k; }
++        for (int i = 0; i < MI_N; i++) { const char* key = s_mi[i].key; int* const p = !strcmp(key, "UP_TECH") ? &s_ut : !strcmp(key, "UPSCALER") ? &s_up : !strcmp(key, "DLSS_PRESET") ? &s_dm : !strcmp(key, "FG_TECH") ? &s_ft : !strcmp(key, "FSR_FG") ? &s_fg : NULL; if (p) *p = i; }
++        for (int q = 0; q < 2; q++) { MItem* m = &s_mi[q ? s_ft : s_ut]; int k = 0;   /* only the makers that are left */
++            for (int j = 0; j < m->n; j++) if (!j || tech_count(q ? s_fg : s_up, m->val[j][0] == 'd' ? 1 : m->val[j][0] == 'x' ? 2 : 3)) { m->val[k] = m->val[j]; m->name[k] = m->name[j]; m->name_pt[k] = m->name_pt[j]; k++; }
 +            m->n = k; } }
 +#endif
 +    /* only the languages this disc has: a folder each in movies/subtitles */
@@ -12163,6 +12253,8 @@ index c9f0089..8f25dfd 100644
 +        else if (hd == 2) { m->n = 2; m->val[1] = m->val[2]; m->name[1] = m->name[2]; m->name_pt[1] = m->name_pt[2]; hv[1] = 2; }
 +        if (!strcmp(m->key, "KBM_GLYPHS")) s_glyph_row = i;
          int k = mi_match(m, getenv(m->key));
++        if (k < 0 && (i == s_up || i == s_fg)) {   /* a choice this card does not have: show what the engine takes instead (cfg_load, rsx_dlss.cpp) */
++            const char* e = getenv(m->key); const char* u = e ? strchr(e, '_') : NULL; char v[32]; snprintf(v, sizeof v, i == s_fg ? "2" : "xess%s", u ? u : "_native"); if (e && (i == s_fg ? *e >= '5' : *e == 'd')) k = mi_match(m, v); }
          if (k < 0) {   /* not set: show the built-in default */
 -            if (!strcmp(m->key, "PAD_MOUSE_SPEED")) k = 2;
 +            if (!strcmp(m->key, "PAD_MOUSE_SPEED")) k = 3;
@@ -12173,7 +12265,7 @@ index c9f0089..8f25dfd 100644
 -        m->cur = m->saved = k;
 +        m->cur = m->saved = m->boot = k;
      }
-+    s_mi[0].cur = s_mi[0].saved = s_mi[0].boot = style_now(); rows_update();
++    s_mi[0].cur = s_mi[0].saved = s_mi[0].boot = style_now(); tech_sync(); for (int q = 0; q < 2; q++) { const int a = q ? s_ft : s_ut; if (a >= 0) s_mi[a].saved = s_mi[a].boot = s_mi[a].cur; } rows_update();
      /* live settings from settings.ini take effect now (restart ones were read at startup) */
 +    { const char* e = getenv("SETTINGS_INI"); if (e && *e == '0') return; }
      { FILE* f = fopen("settings.ini", "r");
@@ -12181,13 +12273,26 @@ index c9f0089..8f25dfd 100644
 -          for (int i = 0; i < MI_N; i++) if (!s_mi[i].restart) menu_apply(i, hwnd); } }
 +          for (int i = 0; i < MI_N; i++) if (!s_mi[i].restart && i) menu_apply(i, hwnd); } }
  }
++static void tab_go(int d) { for (int k = 0; k < TAB_N; k++) { s_tab = (s_tab + d + TAB_N) % TAB_N; if (tab_has(s_tab)) break; } s_menu_sel = 0; rows_update(); }
  static void menu_open(void)
  {
-@@ -617,14 +1140,13 @@ static void menu_change(int i, int d, HWND hwnd)
++    if (!tab_has(s_tab)) s_tab = 0; rows_update();
+     s_menu_open = 1; g_uiov_menu_open = 1; s_menu_sel = 0; s_menu_confirm = 0; s_menu_t_open = GetTickCount64();
+     s_menu_prev = 0xFFFFFFFFu;
+     fprintf(stderr, "[settings] menu open\n");
+@@ -615,16 +1185,19 @@ static void menu_close(void)
+ static void menu_change(int i, int d, HWND hwnd)
+ {
      MItem* m = &s_mi[i];
-     m->cur = (m->cur + d + m->n) % m->n;
-     menu_apply(i, hwnd);
+-    m->cur = (m->cur + d + m->n) % m->n;
+-    menu_apply(i, hwnd);
 -    if (m->restart) s_restart_note = 1;
++    if (i == s_ut || i == s_ft) {   /* another maker: the same quality as before; from "off", Quality and 2x */
++        static int last[2] = { 1, 0 }; const int q = i == s_ft, b = q ? s_fg : s_up; if (tech_now(b)) last[q] = tech_place(b);
++        m->cur = (m->cur + d + m->n) % m->n; const char c = m->val[m->cur][0]; const int t = c == 'o' ? 0 : c == 'd' ? 1 : c == 'x' ? 2 : 3; tech_set(b, t, t ? last[q] : 0); i = b; m = &s_mi[b];
++    } else if (i == s_up || i == s_fg) { const int t = tech_now(i); do m->cur = (m->cur + d + m->n) % m->n; while (tech_of(i, m->cur) != t); }
++    else m->cur = (m->cur + d + m->n) % m->n;
++    menu_apply(i, hwnd); tech_sync(); rows_update();
      fprintf(stderr, "[settings] %s = %s%s\n", m->key, m->val[m->cur], m->restart ? " (after restart)" : "");
  }
  /* virtual-px mouse position; 0 if the cursor is not over the game window */
@@ -12199,7 +12304,7 @@ index c9f0089..8f25dfd 100644
      if (pt.x < 0 || pt.y < 0 || pt.x >= rc.right || pt.y >= rc.bottom) return 0;
      *vx = pt.x * (UIOV_VW_H / (float)rc.bottom) * ((float)rc.bottom / rc.right) * ((float)bbw / bbh);
      *vy = pt.y * (UIOV_VW_H / (float)rc.bottom);
-@@ -639,6 +1161,14 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -639,6 +1212,14 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
      static int f10_was, sel_was, lb_was, rb_was;
      const int f10 = 0;   /* F10 = trainer page now; Settings opens from the pause menu (g_uiov_request) */
      const int paused = g_uiov_paused_fn ? g_uiov_paused_fn() : 0;
@@ -12214,7 +12319,7 @@ index c9f0089..8f25dfd 100644
      if (!s_menu_open) {
          int open = f10 && !f10_was;
          /* v195: the pause menu's own "Settings" / "Quit Game" entries (native, stubs.cpp) ask for us */
-@@ -648,13 +1178,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -648,13 +1229,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
          static int hint_env = -1;
          if (hint_env < 0) { const char* e = getenv("UI_PAUSE_HINT"); hint_env = e && *e == '1'; }
          s_hint_on = hint_env && paused && !D.active;
@@ -12229,7 +12334,7 @@ index c9f0089..8f25dfd 100644
          if (s_hint_on) {
              unsigned in = read_input(hwnd);   /* only polled while paused (XInput on empty slots is slow) */
              if ((in & IN_SELECT) && !sel_was) open = 1;
-@@ -679,6 +1203,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -679,6 +1254,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
      if (f10 && !f10_was) { f10_was = f10; menu_close(); return 0; }
      f10_was = f10;
      if (now - s_menu_t_open < 150) dn = 0;
@@ -12237,8 +12342,11 @@ index c9f0089..8f25dfd 100644
      if (s_menu_confirm) {
          if (dn & (IN_LEFT | IN_RIGHT | IN_UP | IN_DOWN | IN_TAB)) s_menu_csel ^= 1;
          if (dn & IN_BACK) { s_menu_confirm = 0; if (s_menu_quitonly) { menu_close(); return 0; } }
-@@ -703,9 +1228,9 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -701,11 +1277,12 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+             if (s_menu_quitonly) { menu_close(); return 0; }
+         }
      } else {
++        if (dn & IN_PREV) tab_go(-1); else if (dn & (IN_NEXT | IN_TAB)) tab_go(+1);
          if (dn & IN_UP)   s_menu_sel = (s_menu_sel + MR_N - 1) % MR_N;
          if (dn & IN_DOWN) s_menu_sel = (s_menu_sel + 1) % MR_N;
 -        if (s_menu_sel < MI_N) {
@@ -12250,7 +12358,7 @@ index c9f0089..8f25dfd 100644
          } else if (dn & IN_OK) {
              if (s_menu_sel == MR_RESUME) { menu_close(); return 0; }
              if (s_menu_sel == MR_QUIT) { s_menu_confirm = 1; s_menu_csel = 1; }
-@@ -715,14 +1240,14 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -715,17 +1292,19 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
      /* mouse: hover selects, left click = next value / activate, right click = previous value */
      { float vx, vy; static POINT s_last;
        const int lb = fg && (GetAsyncKeyState(VK_LBUTTON) & 0x8000), rb = fg && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
@@ -12268,7 +12376,12 @@ index c9f0089..8f25dfd 100644
            }
            s_last = pt;
        } else if (s_menu_confirm && lb && !lb_was) { s_menu_csel ^= 0; }
-@@ -734,7 +1259,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
++      if (!s_menu_confirm && !was_confirm && lb && !lb_was && mouse_virt(hwnd, bbw, bbh, &vx, &vy) && vy >= s_tab_y[0] && vy <= s_tab_y[1])
++          for (int t = 0; t < TAB_N; t++) if (vx >= s_tab_x[t][0] && vx <= s_tab_x[t][1] && t != s_tab && tab_has(t)) { s_tab = t; s_menu_sel = 0; rows_update(); break; }
+       lb_was = lb; rb_was = rb; }
+     return 1;
+ }
+@@ -734,7 +1313,7 @@ static int menu_tick(HWND hwnd, unsigned bbw, unsigned bbh)
  static void build_watermark(void)
  {
      static const char* txt = NULL; static float a_max = 0.22f;
@@ -12277,7 +12390,7 @@ index c9f0089..8f25dfd 100644
                  if (!strcmp(txt, "0")) txt = "";
                  e = getenv("UI_WATERMARK_ALPHA"); if (e && *e) a_max = (float)atof(e);
                  if (a_max < 0.0f) a_max = 0.0f; if (a_max > 1.0f) a_max = 1.0f; }
-@@ -747,6 +1272,55 @@ static void build_watermark(void)
+@@ -747,6 +1326,55 @@ static void build_watermark(void)
      float c[4]; rgba(c, 1.0f, 1.0f, 1.0f, a_max * k);
      text_draw(txt, (int)strlen(txt), (s_vw - w) * 0.5f, 42.0f - sz * 0.62f, sz, c);   /* bar = top ~80 of 720 */
  }
@@ -12333,7 +12446,7 @@ index c9f0089..8f25dfd 100644
  static void build_hint(void)
  {
      const char* t = "Back   Settings & Quit";
-@@ -758,8 +1332,67 @@ static void build_hint(void)
+@@ -758,8 +1386,81 @@ static void build_hint(void)
      text_draw(t, (int)strlen(t), x0 + 16.0f, y0 + 20.0f - sz * 0.62f, sz, wt);
      s_hint_r[0] = x0; s_hint_r[1] = y0; s_hint_r[2] = x1; s_hint_r[3] = y1;
  }
@@ -12344,13 +12457,27 @@ index c9f0089..8f25dfd 100644
 +{
 +    static const float VAL[4] = { 0.035f, 0.035f, 0.035f, 1.0f }, NEW[4] = { 0.66f, 0.13f, 0.08f, 1.0f };
 +    const float ox = (s_vw - 1280.0f) * 0.5f, cx = s_vw * 0.5f, gap = 8.0f;
-+    const float rh = (494.0f - gap) / (float)MR_N > 41.0f ? 41.0f : (494.0f - gap) / (float)MR_N, sz = rh * 0.683f, sc = sz / 30.0f;
++    const float rh = (436.0f - gap) / (float)MR_N > 44.0f ? 44.0f : (436.0f - gap) / (float)MR_N, sz = rh * 0.683f, sc = sz / 30.0f;
 +    const ULONGLONG age = GetTickCount64() - s_menu_t_open;
 +    s_ga = age < 120 ? (float)age / 120.0f : 1.0f;
 +    page_draw();
 +    { const char* t = TR("Project Conduit - Settings", "Project Conduit - Defini\303\247\303\265es"); const float c[4] = { 0.36f, 0.36f, 0.36f, 1.0f };
 +      txt(t, cx - txt_w(t, 34.0f) * 0.5f, txt_y(39.0f, 34.0f), 34.0f, c, 0, 0); }
-+    const float lx = ox + 196.0f, vx = ox + 681.0f, y0 = 341.0f - ((MR_N - 1) * rh + gap) * 0.5f;
++    const float lx = ox + 196.0f, vx = ox + 681.0f, y0 = 158.0f + rh * 0.5f;
++    {   /* the pages, and the buttons that turn them */
++        const int kb = hint_kbm(), fam = pad_family(); const char* k0 = kb ? "Q" : fam == 1 ? "LB" : fam == 2 ? "L" : "L1"; const char* k1 = kb ? "E" : fam == 1 ? "RB" : fam == 2 ? "R" : "R1";
++        const float zs = 23.0f, zb = 30.0f, sp = 44.0f, yc = 112.0f; float w = 0; int n = 0; for (int t = 0; t < TAB_N; t++) if (tab_has(t)) { w += txt_w(tab_name(t), t == s_tab ? zb : zs); n++; }
++        w += (n - 1) * sp; float x = cx - w * 0.5f; txt(k0, x - sp - txt_w(k0, 20.0f), txt_y(yc, 20.0f), 20.0f, GREY, 0.3f, 0);
++        for (int t = 0; t < TAB_N; t++) { s_tab_x[t][0] = s_tab_x[t][1] = -1; if (!tab_has(t)) continue; const float z = t == s_tab ? zb : zs, tw = txt_w(tab_name(t), z);
++            if (t == s_tab) txt_bold(tab_name(t), x, yc, z, INK); else txt(tab_name(t), x, txt_y(yc, z), z, GREY, 0.3f, 0);
++            s_tab_x[t][0] = x - 12.0f; s_tab_x[t][1] = x + tw + 12.0f; x += tw + sp; }
++        txt(k1, x, txt_y(yc, 20.0f), 20.0f, GREY, 0.3f, 0);
++    }
++#ifdef PS3RECOMP_DLSS
++    if (s_tab == 2) { extern int rsx_dlss_gpu_makers(void); extern int rsx_dlss_built(void); if (!(rsx_dlss_gpu_makers() & 8) && (rsx_dlss_built() & 1)) { const char* n = TR("DLSS is not in the list: it needs an NVIDIA RTX card.", "O DLSS n\303\243o aparece porque precisa de uma placa NVIDIA RTX."); txt(n, lx, txt_y(560.0f, 19.0f), 19.0f, GREY, 0, 0); }
++        else { extern int rsx_mfg_here(void); extern int rsx_mfg_old_driver(void); static int old = -1; if (old < 0) old = (rsx_dlss_gpu_makers() & 8) && rsx_mfg_here() && rsx_mfg_old_driver();
++            if (old) { const char* n = TR("NVIDIA's frame generation is not in the list: it needs driver 621.24 or newer.", "A gera\303\247\303\243o de frames da NVIDIA n\303\243o aparece: precisa do driver 621.24 ou mais recente."); txt(n, lx, txt_y(560.0f, 19.0f), 19.0f, GREY, 0, 0); } } }
++#endif
 +    s_row_x0 = ox + 160.0f; s_row_x1 = ox + 960.0f; s_arrow_x0 = s_arrow_x1 = 0;
 +    for (int r = 0; r < MR_N; r++) {
 +        const float yc = y0 + r * rh + (r >= MR_RESUME ? gap : 0.0f);
@@ -12401,18 +12528,18 @@ index c9f0089..8f25dfd 100644
      static const float BLUE[3] = { 0.36f, 0.72f, 1.0f };
      /* v243K: rows shrink when the list grows (720-unit virtual height): 40 units / 26 pt up to 11 rows */
      const float rh = MR_N <= 11 ? 40.0f : (376.0f / (float)MR_N > 30.0f ? 376.0f / (float)MR_N : 30.0f);
-@@ -779,8 +1412,8 @@ static void build_menu(void)
+@@ -779,8 +1480,8 @@ static void build_menu(void)
          rect(lx0, ys[i], cx, ys[i] + 2, c0, c1, 1); rect(cx, ys[i], lx1, ys[i] + 2, c1, c0, 1);
      }
      rgba(wt, 0.97f, 0.97f, 0.97f, 1); rgba(gr, 0.60f, 0.60f, 0.60f, 1); rgba(bl, BLUE[0], BLUE[1], BLUE[2], 1);
 -    const char* title = "SETTINGS";
 -    text_draw(title, 8, cx - text_width(title, 8, 38.0f) * 0.5f, top + 14.0f, 38.0f, wt);
-+    const char* title = TR("PROJECT CONDUIT - SETTINGS", "Project Conduit - Defini\303\247\303\265es");
++    char title[96]; snprintf(title, sizeof title, "%s: %s", TR("Project Conduit - Settings", "Project Conduit - Defini\303\247\303\265es"), tab_name(s_tab));
 +    text_draw(title, (int)strlen(title), cx - text_width(title, (int)strlen(title), 38.0f) * 0.5f, top + 14.0f, 38.0f, wt);
      const float x0 = cx - 400.0f, x1 = cx + 400.0f;
      s_row_x0 = x0 - 20.0f; s_row_x1 = x1 + 20.0f;
      float y = top + (MR_N <= 11 ? 72.0f : 62.0f);
-@@ -792,22 +1425,24 @@ static void build_menu(void)
+@@ -792,22 +1493,24 @@ static void build_menu(void)
                    rect(x0 - 20.0f, y - 4.0f, cx, y + rh - 6.0f, c0, c1, 1); rect(cx, y - 4.0f, x1 + 20.0f, y + rh - 6.0f, c1, c0, 1);
                    rect(x0 - 20.0f, y + rh - 6.0f, x1 + 20.0f, y + rh - 4.0f, bl, bl, 0); }
          const float* col = on ? wt : gr;
@@ -12437,8 +12564,8 @@ index c9f0089..8f25dfd 100644
          y += rh;
      }
 -    const char* foot = s_menu_confirm ? "" : "Up/Down select    Left/Right or click change    Esc / B close";
-+    const char* foot = s_menu_confirm ? "" : TR("Up/Down select    Left/Right or click change    Esc / B close",
-+                                                "Cima/baixo escolher    Esquerda/direita ou clique alterar    Esc / B voltar");
++    const char* foot = s_menu_confirm ? "" : TR("Up/Down select    Left/Right or click change    L1/R1 or Q/E page    Esc / B close",
++                                                "Cima/baixo escolher    Esquerda/direita ou clique alterar    L1/R1 ou Q/E p\303\241gina    Esc / B voltar");
      if (*foot) text_draw(foot, (int)strlen(foot), cx - text_width(foot, (int)strlen(foot), 19.0f) * 0.5f, bot - 34.0f, 19.0f, gr);
 -    if (s_restart_note) { const char* n = "Settings marked (restart) apply the next time the game starts.";
 +    if (restart_pending()) { const char* n = TR("Settings marked (on restart) change the next time the game starts.",
@@ -12446,7 +12573,7 @@ index c9f0089..8f25dfd 100644
          float y2[4]; rgba(y2, 1.0f, 0.82f, 0.35f, 1); text_draw(n, (int)strlen(n), cx - text_width(n, (int)strlen(n), 19.0f) * 0.5f, bot - 62.0f, 19.0f, y2); }
  confirm:
      if (s_menu_confirm) {
-@@ -816,11 +1451,9 @@ confirm:
+@@ -816,11 +1519,9 @@ confirm:
          const float by0 = UIOV_VW_H * 0.5f - 80.0f, by1 = UIOV_VW_H * 0.5f + 80.0f;
          rgba(c1, 0.02f, 0.02f, 0.03f, 0.95f); rect(0, by0, s_vw, by1, c1, c1, 0);
          rect(lx0, by0, lx1, by0 + 2, bl, bl, 0); rect(lx0, by1 - 2, lx1, by1, bl, bl, 0);
@@ -12459,7 +12586,7 @@ index c9f0089..8f25dfd 100644
              const float* cc = (i == s_menu_csel) ? wt : gr;
              text_draw(yn[i], (int)strlen(yn[i]), bx, by1 - 62.0f, 28.0f, cc);
              s_cbtn[i][0] = bx - 16; s_cbtn[i][1] = by1 - 70.0f; s_cbtn[i][2] = bx + text_width(yn[i], (int)strlen(yn[i]), 28.0f) + 16; s_cbtn[i][3] = by1 - 18.0f;
-@@ -922,25 +1555,40 @@ static int tr_tick(HWND hwnd, unsigned bbw, unsigned bbh)
+@@ -922,25 +1623,40 @@ static int tr_tick(HWND hwnd, unsigned bbw, unsigned bbh)
        lb_was = lb; rb_was = rb; }
      return 1;
  }
@@ -12507,7 +12634,7 @@ index c9f0089..8f25dfd 100644
      y += 36.0f;
      const float rh = 31.0f, lsz = 21.0f, list_bot = bot - 44.0f;
      s_tr_x0 = px0; s_tr_x1 = px1;
-@@ -954,35 +1602,42 @@ static void build_trainer(void)
+@@ -954,35 +1670,42 @@ static void build_trainer(void)
      }
      if (s_tr_scroll > n - vis) s_tr_scroll = n - vis > 0 ? n - vis : 0;
      for (int i = 0; i < TR_MAX_ROWS; i++) s_tr_y0[i] = s_tr_y1[i] = 0.0f;
@@ -12558,10 +12685,12 @@ index c9f0089..8f25dfd 100644
  }
  static void tr_hud_build(void)
  {
-@@ -1031,18 +1686,22 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
+@@ -1031,18 +1754,24 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
                   unsigned bbw, unsigned bbh, DXGI_FORMAT rtfmt, HWND hwnd)
  {
      fps_tick();   /* v212 */
++    if (!s_ui_sm && dev) { D3D12_FEATURE_DATA_SHADER_MODEL m; s_ui_sm = 0x51; for (int v = 0x67; v >= 0x60; v--) { m.HighestShaderModel = (D3D_SHADER_MODEL)v; if (SUCCEEDED(dev->lpVtbl->CheckFeatureSupport(dev, D3D12_FEATURE_SHADER_MODEL, &m, sizeof m))) { s_ui_sm = (int)m.HighestShaderModel; break; } }   /* before the menu is set up */
++        fprintf(stderr, "[settings] shader model %d.%d%c", s_ui_sm >> 4, s_ui_sm & 15, 10); }
 +    if (s_art_up_frames && !--s_art_up_frames && s_art_up) { s_art_up->lpVtbl->Release(s_art_up); s_art_up = NULL; }   /* copied long ago */
      /* v194: settings menu / pause hint (when no system dialog is up) */
      if (!D.active && font_load()) {
@@ -12585,7 +12714,7 @@ index c9f0089..8f25dfd 100644
              fps_build();   /* v212 */
              if (s_nv) uiov_draw_list(cl, rtv, bbw, bbh);
              return;
-@@ -1076,7 +1735,7 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
+@@ -1076,7 +1805,7 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
          static int s_lbtn;
          int lb = (hwnd && GetForegroundWindow() == hwnd && (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) ? 1 : 0;
          POINT pt; RECT rc;
@@ -12594,7 +12723,7 @@ index c9f0089..8f25dfd 100644
              float vx = pt.x * (UIOV_VW_H / (float)rc.bottom), vy = pt.y * (UIOV_VW_H / (float)rc.bottom);
              vx *= ((float)rc.bottom / rc.right) * ((float)bbw / bbh);   /* client aspect may differ from backbuffer */
              for (int i = 0; i < s_nb; i++)
-@@ -1108,6 +1767,7 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
+@@ -1108,6 +1837,7 @@ void uiov_render(ID3D12Device* dev, ID3D12GraphicsCommandList* cl, D3D12_CPU_DES
      unlock();
  
      if (!font_load() || !gfx_init(dev, rtfmt)) return;
@@ -12602,7 +12731,7 @@ index c9f0089..8f25dfd 100644
      s_vbi = (s_vbi + 1) % UIOV_FRAMES;
      s_v = s_vbmap[s_vbi]; s_nv = 0;
      s_k = bbh / UIOV_VW_H; s_vw = bbw / s_k;
-@@ -1135,6 +1795,7 @@ static void uiov_draw_list(ID3D12GraphicsCommandList* cl, D3D12_CPU_DESCRIPTOR_H
+@@ -1135,6 +1865,7 @@ static void uiov_draw_list(ID3D12GraphicsCommandList* cl, D3D12_CPU_DESCRIPTOR_H
          cl->lpVtbl->ResourceBarrier(cl, 1, &b);
          s_tex_uploaded = 1;
      }
@@ -12610,7 +12739,7 @@ index c9f0089..8f25dfd 100644
      D3D12_VIEWPORT vp = { 0, 0, (float)bbw, (float)bbh, 0, 1 };
      D3D12_RECT sc = { 0, 0, (LONG)bbw, (LONG)bbh };
      cl->lpVtbl->OMSetRenderTargets(cl, 1, &rtv, FALSE, NULL);
-@@ -1143,6 +1804,7 @@ static void uiov_draw_list(ID3D12GraphicsCommandList* cl, D3D12_CPU_DESCRIPTOR_H
+@@ -1143,6 +1874,7 @@ static void uiov_draw_list(ID3D12GraphicsCommandList* cl, D3D12_CPU_DESCRIPTOR_H
      cl->lpVtbl->SetGraphicsRootSignature(cl, s_rs);
      cl->lpVtbl->SetDescriptorHeaps(cl, 1, &s_heap);
      D3D12_GPU_DESCRIPTOR_HANDLE gh; RSX_D3D12_GPU_HEAP_START(s_heap)(s_heap, &gh);

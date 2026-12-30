@@ -1,7 +1,7 @@
 # HD textures
 
-The game's textures are small, and no filter changes that. These scripts take them out of **your own copy**, enlarge them four times on each side with
-image models that run on your graphics card, and write two packs:
+The game's textures are small, and no filter changes that. They can be taken out of **your own copy** and enlarged four times on each side by an image model
+that runs on your graphics card. The result is one or two packs:
 
 | File | Setting | Content |
 |---|---|---|
@@ -10,9 +10,29 @@ image models that run on your graphics card, and write two packs:
 
 > The packs are the game's art. They are for you: never publish them, nor the pictures in between. That is why there are none here.
 
-Each pack is about 4.4 GB and holds 5,022 textures. Making them took about 8 hours on an RTX 3070; it can be stopped and started again.
+## From the launcher
 
-## Making them
+*Extras > HD Textures > Start*. That is all: the page downloads what it needs (79 MB, once), takes the textures out of your game, enlarges them and puts the packs
+in place.
+
+- **Stop and go on whenever you like**: *Pause* stops at once. You can also close the launcher or turn the PC off; *Continue* goes on where it was. When you open the
+  game it stops by itself, and goes on when you close it.
+- **Time**: about 1 h 40 min on an RTX 3070 for both kinds of colours with the far buildings (worked out from the first sixth of the work). One kind takes a
+  little less; without the far buildings, less than half. Slower cards take longer.
+- **Space**: 4.4 GB for each kind of colours, 9 GB with the far buildings, and 1.5 GB while it works.
+- *Colours*: the game's own, *Remaster*, or both. *Far Buildings*: the pictures of distant blocks too.
+- A pack that you have already is never touched.
+
+Without a window: `ProjectConduit.exe --textures game|remaster|both` (add `,nofar` to leave the far buildings out). `logs\textures.txt` says how far it is.
+
+It works in lots of half a minute. The pictures are enlarged by [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) with the model
+[4xNomos8kSC](https://github.com/Phhofm/models/releases/tag/4xNomos8kSC) by Philip Hofmann; `texhd.exe`, made from [src/texhd](../src/texhd), puts back the colours of the original,
+adds grain and relief, makes all the smaller sizes and compresses them. The code is [TexMaker.cs](../src/launcher/src/TexMaker.cs).
+
+## The long way
+
+The scripts in `src\texhd` do the same with a heavier model for the 1,774 colour textures: a diffusion model that also invents fine detail. About 8 hours on an RTX 3070,
+and an 8 GB card.
 
 1. Put these in `build\ia` in this repository. `src\texhd\fazer.ps1` has the exact versions and SHA-256 sums; read each model's licence on its page.
 

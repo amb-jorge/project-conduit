@@ -45,7 +45,7 @@ how to copy your disc: [Your copy of the game](docs/BUILDING.md#your-copy-of-the
   gave and what did not work.
 - **DLSS, XeSS and FSR**, with frame generation (2x to 4x), on NVIDIA, Intel and AMD cards. They are downloaded from their makers, never included.
 - **Two Remaster looks**, one switch away from *Original*: *Remaster* with clean light and lively colours, and *Remaster Classic*, warmer and with wet
-  streets. Relief and gloss on materials, soft and finer sun shadows, no PS3 haze, and optional HD textures made on your PC from your own game. See
+  streets. Relief and gloss on materials, soft and finer sun shadows, no PS3 haze, and optional HD textures that the launcher makes on your PC from your own game. See
   [docs/VISUALS.md](docs/VISUALS.md).
 - **Skip scenes**: hold Circle (B on Xbox, Esc on the keyboard).
 - **Controllers without extra programs**: DualShock 4, DualSense, Xbox and Switch Pro by USB or Bluetooth, with vibration, motion sensors, light
@@ -107,7 +107,8 @@ It can be stopped and started again. Later versions come through the launcher: *
 
 It was tested in the open city, at the bridge and in a few missions of the first island, not through the whole game. Known limits:
 
-- Tested on one PC: Ryzen 9 5900X and GeForce RTX 3070. Laptops, integrated graphics, handhelds and AMD cards have not been tried with this version.
+- Tested on two PCs: a Ryzen 9 5900X with a GeForce RTX 3070, and, less and with 0.3.4, a Xeon E5-2630 v4 with a Radeon R7 360: 60 fps on average at 1080p in the performance
+  test. Laptops, integrated graphics and handhelds have not been tried with this version.
 - The speed was measured at the bridge only. Our own engine ran 18 minutes of fights in the city without an error. The missions after the
   bridge and interiors have not been checked yet.
 - The Remaster looks have not been checked in interiors or at night. Skipping was tried on the opening film and on the scene at the bridge, not on every scene.
