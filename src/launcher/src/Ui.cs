@@ -399,7 +399,7 @@ namespace Launcher
             pads.Pause(); Session s;
             try
             {
-                var o = new Options { Unlimited = bench, Extra = opt.Extra };
+                var o = new Options { Unlimited = bench, Test = bench, Extra = opt.Extra };
                 if (playOnly) { o.Resolution = opt.Resolution; o.Fps = opt.Fps; o.Windowed = opt.Windowed; }
                 s = Game.Start(cfg, o);
             }
@@ -416,7 +416,7 @@ namespace Launcher
             launching = false; cfg.Reload();
             double t; double.TryParse(cfg.Note("PLAY_SECONDS"), out t); cfg.Note("PLAY_SECONDS", ((long)(t + s.Length.TotalSeconds)).ToString());
             Result r = null;
-            if (s.Unlimited && (r = Result.Read(s.Err)) != null) { r.When = s.Start; r.Height = s.Height; r.Cpu = Host.Cpu; r.Gpu = Host.GpuShort; Result.Add(cfg.P.History, r); }
+            if (s.Unlimited && (r = Result.Read(s.Err)) != null) { r.When = s.Start; r.Height = s.Height; r.Cpu = Host.Cpu; r.Gpu = Host.GpuShort; Result.Add(cfg.P.History, r); if (r.Test > 0) Share.Keep(cfg, r); }
             if (s.Code != 0)
             {
                 string code = s.Code < 1000 ? s.Code.ToString() : "0x" + s.Code.ToString("X8"), len = s.Length.TotalSeconds < 90 ? L.F("sec", (int)s.Length.TotalSeconds) : L.F("min", (int)Math.Round(s.Length.TotalMinutes));
@@ -509,6 +509,7 @@ namespace Launcher
                 case "atualizar": st.News.Demo(n.Contains(":") ? n.Split(':')[1] : "found"); return new UpdatePage();
                 case "trofeus": return new TrophyPage();
                 case "teste": return new BenchPage();
+                case "enviar": Share.Keep(c, new Result { Height = 1440, Avg = 151.3, Low = 104.8, Test = 1, GpuShare = 12, Seconds = 80, SceneAvg = new[] { 189.6, 222.6, 184.1, 178.5, 176.5 }, SceneLow = new[] { 93.0, 101.7, 81.6, 86.8, 72.3 } }); return new SharePage();
                 case "erro": return new MessagePage(L.S("m.crash"), L.F("m.crash.d", "0xC0000005", L.F("min", 12)), new List<string> { c.P.Logs + "\\jogo_20261224_101500.err.txt" }, L.S("m.crash.e"), c.P.Logs);
                 case "falta": return new MessagePage(L.S("m.missing"), L.S("m.missing.d"), new List<string> { c.P.Exe, c.P.Eboot }, L.S("m.missing.e"), null);
                 case "preparar": { var w = new PreparePage(L.S("i.title"), L.S("i.sub")); w.Set(0.42); return w; }

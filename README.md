@@ -54,8 +54,10 @@ how to copy your disc: [Your copy of the game](docs/BUILDING.md#your-copy-of-the
 - **Screens**: 720p to 4K, real 16:10 (more picture, no bars), high refresh rates, handhelds.
 - **Every language on your disc**, chosen in the launcher or in the game.
 - **Updates from the launcher**: it says when there is a new version and installs it with one choice. Saved games and settings stay, and you can go back.
-- **A launcher in the game's own style** with graphics, controller test, save backups, trophies, a performance test and a page that downloads and
+- **A launcher in the game's own style** with graphics, controller test, save backups, trophies, a performance test that plays by itself and a page that downloads and
   checks the components.
+- **Nothing is sent about you or your PC.** Only if you choose it, after a performance test, the result goes to us without names, and you see every value first:
+  [what is sent](docs/SETTINGS.md#performance-test).
 
 ![Components](docs/img/components.png)
 

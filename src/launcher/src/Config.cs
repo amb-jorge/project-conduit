@@ -255,6 +255,7 @@ namespace Launcher
                 }
             }
         }
+        public static string Driver { get { string g = Gpu; return IsNvidia && NvidiaDriver > 0 ? NvidiaDriver.ToString("0.00", CultureInfo.InvariantCulture) : driver ?? ""; } }
         /// <summary>NVIDIA's own number for the driver (32.0.16.2124 = 621.24); 0 = not known.</summary>
         public static double NvidiaDriver
         {
@@ -402,7 +403,11 @@ namespace Launcher
             if (o.Unlimited)
             {   // measuring: no limit, telemetry on, nothing read from or written to settings.ini
                 v["SETTINGS_INI"] = "0"; v["FULLSCREEN"] = "0"; v["RES_SCALE"] = set["RES_SCALE"] ?? Scale(Host.GamingGpu ? "1440" : "1080"); v["UI_FPS_CAP"] = "0";
-                v["VBLANK_HZ"] = "1000"; v["PRESENT_TEARING"] = "1"; v["PS3_TELEM"] = "1";
+                v["VBLANK_HZ"] = "1000"; v["PRESENT_VSYNC"] = "0"; v["PRESENT_TEARING"] = "1"; v["PS3_TELEM"] = "1";      // VSync is on by default since 0.3: left on, the test measured the screen
+                if (o.Test)
+                {   // the city of the title page, which is the same for everyone as long as there is no saved game: a folder of the test's own, kept empty
+                    string none = P.Cwd + @"\teste-sem-gravacoes"; if (Directory.Exists(none)) Directory.Delete(none, true); Directory.CreateDirectory(none); v["SAVEDATA_ROOT"] = none; v["BENCHMARK"] = "1";
+                }
             }
             else if (save) { foreach (var kv in set.Items) game.Set(kv.Key, kv.Value); game.Save(); VsyncChosen(); }
             foreach (string kv in o.Extra.Split(';')) { var m = Regex.Match(kv, @"^(\w+)=(.*)$"); if (m.Success) v[m.Groups[1].Value] = m.Groups[2].Value; }

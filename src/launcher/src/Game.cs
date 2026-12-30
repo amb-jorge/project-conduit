@@ -60,11 +60,14 @@ namespace Launcher
     sealed class Result
     {
         public DateTime When; public int Height; public double Avg, Low, P99; public string Cpu, Gpu;
+        /// <summary>Of the test that plays by itself (benchmark.cpp): its number (0 = the old kind, where one played), average and 1% low of every scene, how many pictures in a hundred waited for the graphics card, and its length.</summary>
+        public int Test; public double[] SceneAvg = new double[0], SceneLow = new double[0]; public double GpuShare, Seconds;
         static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>The second half of the 300-frame windows of the log; null = too little play.</summary>
         public static Result Read(string err)
         {
+            var auto = Auto(err); if (auto != null) return auto;
             var w = new List<double[]>();
             var re = new Regex(@"\[FRAMEPCT\] t=[\d.]+ 300 frames: avg ([\d.]+) fps, p50 ([\d.]+) ms, p99 ([\d.]+) ms, 1% low ([\d.]+) fps");
             if (!File.Exists(err)) return null;
@@ -78,6 +81,21 @@ namespace Launcher
             return new Result { Avg = h.Count / h.Sum(x => 1 / x[0]), P99 = h.Average(x => x[1]), Low = h.Average(x => x[2]) };
         }
 
+        static Result Auto(string err)
+        {
+            if (!File.Exists(err)) return null; var r = new Result(); var a = new List<double>(); var lo = new List<double>();
+            var re = new Regex(@"^\[BENCHMARK\] (\d+) (scene\d+|total) frames (\d+) avg ([\d.]+) low ([\d.]+) low01 [\d.]+ p99 ([\d.]+) gpu ([\d.]+)");
+            foreach (string l in File.ReadLines(err))
+            {
+                var m = re.Match(l); if (!m.Success) continue; Func<int, double> n = i => double.Parse(m.Groups[i].Value, IC);
+                if (m.Groups[2].Value != "total") { a.Add(n(4)); lo.Add(n(5)); continue; }
+                if (n(3) < 100 || n(4) <= 0) return null; r.Test = (int)n(1); r.Avg = n(4); r.Low = n(5); r.P99 = n(6); r.GpuShare = n(7); r.Seconds = n(3) / n(4); r.SceneAvg = a.ToArray(); r.SceneLow = lo.ToArray(); return r;
+            }
+            return null;
+        }
+
+        static string Join(double[] v) { return string.Join(";", v.Select(x => x.ToString("0.0", IC))); }
+        static double[] Split(string s) { return s.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, IC)).ToArray(); }
         public static List<Result> History(string file)
         {
             var l = new List<Result>();
@@ -86,19 +104,21 @@ namespace Launcher
                 {
                     string[] f = s.Split('\t'); DateTime t;
                     if (f.Length >= 7 && DateTime.TryParseExact(f[0], "yyyy-MM-dd HH:mm", IC, DateTimeStyles.None, out t))
-                        try { l.Add(new Result { When = t, Height = int.Parse(f[1], IC), Avg = double.Parse(f[2], IC), Low = double.Parse(f[3], IC), P99 = double.Parse(f[4], IC), Cpu = f[5], Gpu = f[6] }); } catch { }
+                        try { var r = new Result { When = t, Height = int.Parse(f[1], IC), Avg = double.Parse(f[2], IC), Low = double.Parse(f[3], IC), P99 = double.Parse(f[4], IC), Cpu = f[5], Gpu = f[6] }; if (f.Length >= 11) { r.Test = int.Parse(f[7], IC); r.GpuShare = double.Parse(f[8], IC); r.SceneAvg = Split(f[9]); r.SceneLow = Split(f[10]); } l.Add(r); } catch { }
                 }
             return l;
         }
         public static void Add(string file, Result r)
         {
             var l = History(file); l.Add(r); Directory.CreateDirectory(Path.GetDirectoryName(file));
-            File.WriteAllLines(file, l.Skip(Math.Max(0, l.Count - 30)).Select(x => string.Join("\t", x.When.ToString("yyyy-MM-dd HH:mm", IC), x.Height.ToString(IC), x.Avg.ToString("0.00", IC), x.Low.ToString("0.00", IC), x.P99.ToString("0.00", IC), x.Cpu, x.Gpu)));
+            File.WriteAllLines(file, l.Skip(Math.Max(0, l.Count - 30)).Select(x => string.Join("\t", x.When.ToString("yyyy-MM-dd HH:mm", IC), x.Height.ToString(IC), x.Avg.ToString("0.00", IC), x.Low.ToString("0.00", IC), x.P99.ToString("0.00", IC), x.Cpu, x.Gpu, x.Test.ToString(IC), x.GpuShare.ToString("0", IC), Join(x.SceneAvg), Join(x.SceneLow))));
         }
+        public static string SceneName(int i) { return i < 5 ? L.S("b.s" + (i + 1)) : (i + 1).ToString(IC); }
         public string Text()
         {
             return string.Format(L.Culture, "Project Conduit - {0:dd/MM/yyyy HH:mm}\r\n{1}: {2}\r\n{3}: {4}\r\n{5}: {6}p\r\n{7}: {8:N1} fps\r\n{9}: {10:N1} fps\r\np99: {11:N1} ms",
-                When, L.S("cpu"), Cpu, L.S("gpu"), Gpu, L.S("res"), Height, L.S("avg"), Avg, L.S("low"), Low, P99);
+                When, L.S("cpu"), Cpu, L.S("gpu"), Gpu, L.S("res"), Height, L.S("avg"), Avg, L.S("low"), Low, P99)
+                + string.Concat(SceneAvg.Select((x, i) => string.Format(L.Culture, "\r\n{0}: {1:N1} fps ({2}: {3:N1})", SceneName(i), x, L.S("low"), i < SceneLow.Length ? SceneLow[i] : 0)));
         }
     }
 

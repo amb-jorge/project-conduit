@@ -94,7 +94,7 @@ yours. Saves are in `dist\saves`. The game copies 1.3 GB of its data to
 ![Updates in the launcher](img/updates.png)
 
 **From the launcher**: once a day, when it opens, it asks the project's page on GitHub for the latest version, and shows *Update to ...* in the
-main menu if there is one. *Extras > Updates* looks at once, turns the daily look off, and can go back to the version before. Nothing about your PC is sent.
+main menu if there is one. *Extras > Updates* looks at once, turns the daily look off, and can go back to the version before. Looking for updates sends nothing about your PC.
 An update downloads the new installer (11 MB), checks it against the SHA-256 that GitHub gives, and builds the new version in the folder of the old one with the
 same game and components. What did not change is not built again. The old program stays in use until the new one is finished, and is then kept as
 `ProjectConduit.before.exe`.

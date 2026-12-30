@@ -38,6 +38,7 @@ namespace Launcher
         public bool Dev, DryRun, Play, Unlimited, Windowed, NoGameFont, Setup;
         public string Resolution;                 // 720 1080 1440 1800 2160, null = saved / automatic
         public int Fps = -1;                      // -1 = saved / automatic, 0 = the monitor's rate
+        public bool Test;                         // the performance test that plays by itself (benchmark.cpp); goes with Unlimited
         public string Extra = "";                 // "K=V;K=V"
         public string ShotPage, ShotFile, PadDemo, Lang, To, Get, Updates; public string[] Install, Update;
         public int ShotW = 1920, ShotH = 1080;

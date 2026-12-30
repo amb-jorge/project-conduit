@@ -238,6 +238,13 @@ namespace Launcher
         int tab; public OptionsPage(int t) { tab = t; }
         // the "Look" row sets these together, and they only show with "Custom" (the same table as in the game's own menu, rsx_ui_overlay.c)
         static readonly string[] LookKeys = { "LOOK", "LIGHTS", "MODERN", "MATERIALS", "SHADOW_HD", "PS3_SOFT", "TEX_HD" };
+        /// <summary>The look in English, for a result that is sent (Share.cs).</summary>
+        public static string LookName(Config c)
+        {
+            string[] n = { "Original", "Remaster Light", "Remaster", "Remaster Classic" };
+            for (int k = 0; k < LookSets.Length; k++) if (Enumerable.Range(0, LookKeys.Length).All(i => c.Get(LookKeys[i], "0") == LookSets[k][i] || LookKeys[i] == "TEX_HD" && k > 0)) return n[k];
+            return "Custom";
+        }
         static readonly string[][] LookSets = { new[] { "0", "0", "0", "0", "0", "0", "0" }, new[] { "0", "0", "4", "1", "1", "2", "1" }, new[] { "0", "0", "4", "2", "2", "2", "2" }, new[] { "6", "2", "3", "2", "2", "2", "2" } };
         string SetOf(int k, int i) { string v = LookSets[k][i]; int p = Cfg.P.TexPacks; return LookKeys[i] != "TEX_HD" || v == "0" || p == 3 ? v : p.ToString(); }   // one pack only: that one
         bool custom;
@@ -676,15 +683,24 @@ namespace Launcher
         public override bool Veil { get { return true; } }
         protected override void Build()
         {
-            X = 96; VX = 292; Y0 = 176; Step = 55; Size = 32; RowRight = 500;
+            X = 96; VX = 292; Y0 = 176; Step = 52; Size = 32; RowRight = 500; Fill();
+        }
+        void Fill()
+        {
+            Rows.Clear();
             Rows.Add(new Row(L.S("b.start"), () => L.S("b.start.d"), () => St.Bench())); Rows.Add(Opt("res", "RES_SCALE", "2", new[] { "1", "1.5", "2", "2.5", "3" }, new[] { "720p", "1080p", "1440p", "1800p", "4K" }, () => L.S("b.res.d")));
             Rows.Add(new Row(L.S("b.copy"), () => past.Count == 0 ? L.S("b.none") : L.S("b.copy.d"), () => { if (past.Count == 0) return; try { Clipboard.SetText(past[past.Count - 1].Text()); Note = L.S("b.copied"); } catch (Exception e) { Note = L.F("s.fail", e.Message); } }));
+            if (Share.Read(Cfg.P) != null) Rows.Add(new Row(L.S("b.share"), () => L.S("b.share.d"), () => St.Push(new SharePage())));
+            Sel = Math.Min(Sel, Rows.Count - 1);
         }
-        public override void Enter() { past = Result.History(Cfg.P.History); base.Enter(); }
-        public void Finished(Result r) { past = Result.History(Cfg.P.History); Sel = r == null ? 0 : 2; Note = r == null ? L.S("b.short") : null; St.Refresh(); }
+        /// <summary>Only the tests that played by themselves: the older kind measured whatever one happened to play.</summary>
+        void Look() { past = Result.History(Cfg.P.History).Where(r => r.Test > 0).ToList(); }
+        public override void Enter() { Look(); Fill(); base.Enter(); }
+        public void Finished(Result r) { Look(); Fill(); Sel = r == null ? 0 : Rows.Count - 1; Note = r == null ? L.S("b.short") : null; St.Refresh(); }
+        public void Shared() { Fill(); Note = L.S("b.share.done"); St.Refresh(); }
         protected override void Extra(DrawingContext dc)
         {
-            const double x = 560, w = 590; var c = L.Culture; GameFont.Block(dc, L.S("b.where"), 96, 352, 21, 400, 26, Ink.Grey);
+            const double x = 560, w = 590; var c = L.Culture; GameFont.Block(dc, L.S("b.where"), 96, 396, 21, 400, 26, Ink.Grey);
             if (past.Count == 0) { GameFont.Center(dc, L.S("b.none"), x + w / 2, 300, 34, Ink.Black); Ink.Rule(dc, x + 130, x + w - 130, 316, Ink.Line); GameFont.Block(dc, L.S("b.start.d"), x + w / 2, 348, 22, 500, 27, Ink.Grey, 1); return; }
             var r = past[past.Count - 1]; GameFont.Draw(dc, L.S("b.last"), x, 136, 30, Ink.Black); GameFont.Right(dc, r.When.ToString("dd/MM/yyyy HH:mm", c), x + w, 136, 21, Ink.Grey); Ink.Rule(dc, x - 4, x + w, 148, Ink.Line);
             string[] big = { r.Avg.ToString("N1", c), r.Low.ToString("N1", c), r.P99.ToString("N1", c) }, unit = { "fps", "fps", "ms" }, name = { L.S("avg"), L.S("low"), L.S("p99") };
@@ -693,12 +709,19 @@ namespace Launcher
                 double at = x + i * 208; double nw = GameFont.Draw(dc, big[i], at, 212, i == 0 ? 66 : 50, i == 0 ? Ink.Blue : Ink.Black); GameFont.Draw(dc, unit[i], at + nw + 8, 212, 24, Ink.Grey); GameFont.Draw(dc, name[i], at, 242, 22, Ink.Grey);
             }
             GameFont.Draw(dc, r.Height + "p", x, 282, 23, Ink.Black); GameFont.Draw(dc, GameFont.Fit(r.Cpu, 23, 540), x + 90, 282, 23, Ink.Black); GameFont.Draw(dc, GameFont.Fit(r.Gpu, 23, 540), x + 90, 309, 23, Ink.Black);
-            var old = past.Take(past.Count - 1).Reverse().Take(6).ToList(); if (old.Count == 0) return;
-            GameFont.Draw(dc, L.S("b.before"), x, 366, 25, Ink.Black); Ink.Rule(dc, x - 4, x + w, 377, Ink.Line, 1); double y = 408;
+            double y = 346, top = r.SceneAvg.Length == 0 ? 1 : r.SceneAvg.Max(); Ink.Rule(dc, x - 4, x + w, y - 22, Ink.Line, 1);
+            for (int i = 0; i < r.SceneAvg.Length && i < 6; i++, y += 27)
+            {
+                GameFont.Draw(dc, Result.SceneName(i), x, y, 21, Ink.Black); dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, Ink.Blue.R, Ink.Blue.G, Ink.Blue.B)), null, new Rect(x + 236, y - 12, Math.Max(2, 128 * r.SceneAvg[i] / top), 9));
+                GameFont.Right(dc, r.SceneAvg[i].ToString("N1", c) + " fps", x + 462, y, 21, Ink.Blue); if (i < r.SceneLow.Length) GameFont.Right(dc, "1%: " + r.SceneLow[i].ToString("N1", c), x + w, y, 21, Ink.Grey);
+            }
+            GameFont.Draw(dc, L.S(r.GpuShare >= 60 ? "b.lim.gpu" : r.GpuShare >= 25 ? "b.lim.both" : "b.lim.cpu"), x, y + 4, 21, Ink.Grey); y += 44;
+            var old = past.Take(past.Count - 1).Reverse().Take(3).ToList(); if (old.Count == 0) return;
+            GameFont.Draw(dc, L.S("b.before"), x, y, 23, Ink.Black); Ink.Rule(dc, x - 4, x + w, y + 9, Ink.Line, 1); y += 34;
             foreach (var o in old)
             {
-                GameFont.Draw(dc, o.When.ToString("dd/MM/yyyy HH:mm", c), x, y, 21, Ink.Grey); GameFont.Right(dc, o.Height + "p", x + 228, y, 21, Ink.Grey); GameFont.Right(dc, o.Avg.ToString("N1", c) + " fps", x + 340, y, 21, Ink.Blue);
-                GameFont.Right(dc, "1%: " + o.Low.ToString("N1", c) + " fps", x + 480, y, 21, Ink.Grey); GameFont.Right(dc, o.P99.ToString("N1", c) + " ms", x + w, y, 21, Ink.Grey); y += 29;
+                GameFont.Draw(dc, o.When.ToString("dd/MM/yyyy HH:mm", c), x, y, 20, Ink.Grey); GameFont.Right(dc, o.Height + "p", x + 228, y, 20, Ink.Grey); GameFont.Right(dc, o.Avg.ToString("N1", c) + " fps", x + 340, y, 20, Ink.Blue);
+                GameFont.Right(dc, "1%: " + o.Low.ToString("N1", c) + " fps", x + 480, y, 20, Ink.Grey); GameFont.Right(dc, o.P99.ToString("N1", c) + " ms", x + w, y, 20, Ink.Grey); y += 25;
             }
         }
     }

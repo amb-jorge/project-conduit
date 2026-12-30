@@ -81,6 +81,33 @@ Upscaling and frame generation count from the next start of the game.
 
 With integrated graphics the engine also lowers the internal size by itself for a moment when the card cannot keep up (`RES_DYN`, `0` turns it off).
 
+## Performance test
+
+*Extras > Performance Test* plays by itself: nothing to press, about two and a half minutes. Esc stops it. The camera flies through five scenes of the first
+district: Archer Square with its people, the avenue by the park at the height of a car, the rooftops, the elevated railway, and the whole district from above.
+
+- **The same on every PC.** It runs in the city of the title page, before any story, so it needs no saved game and does not touch yours. The camera goes by the clock:
+  a slow PC sees the same places as a fast one.
+- **Each scene is flown twice.** The first time quickly and behind a dark picture, so that shaders and textures are ready; only the second counts.
+- **Your picture settings**, in a window, without VSync or a limit of frames.
+- The result: average, 1 % low (the slowest pictures) and the frame time that 99 % of the pictures stay under, for everything and for each scene, and whether the
+  processor or the graphics card is the limit. It stays in `logs/desempenho.tsv`, on your PC.
+
+It has no fights and no crowds: the heaviest moments of the game are slower than this test. With frame generation it counts the pictures the game draws, not the
+generated ones.
+
+**Send the Result** is optional. It shows everything that would go and asks first; nothing is sent by itself, and nothing is sent if you never open it.
+
+| Sent | Never sent |
+|---|---|
+| version of Project Conduit | your name, or the names of the PC and of the user |
+| processor and its threads, graphics card, its driver and memory, RAM, Windows version, screen | serial numbers or any number that identifies the PC |
+| resolution, look, upscaler, frame generation and the other picture settings | folders, saved games, anything of the game |
+| average and slowest 1 %, for everything and for each scene; whether processor or graphics card is the limit | e-mail or account: none is asked for |
+
+It goes to a form of this project at Google Forms, which only the project's owner can read. As with any page, Google sees the internet address it comes from; the
+form does not show it to us. The code is [src/launcher/src/Share.cs](../src/launcher/src/Share.cs).
+
 ## NVIDIA: the card runs slowly
 
 At a medium load the driver may leave the card at low clocks. *NVIDIA Control Panel > Manage 3D settings > Program settings > Add >*

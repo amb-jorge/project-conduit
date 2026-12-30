@@ -1,5 +1,26 @@
 # Changes
 
+## 0.3.4 (30 December 2026)
+
+**Corrected: the language with a European disc.** From an `.iso` or a folder of the European disc (BCES00220) the game came out in French when English, Portuguese or
+Russian, for example, was chosen. The game looks up the languages of its own release, and the choice was written into the list of the American one only. Now it counts for every release.
+
+**New: a performance test that plays by itself**, like the ones of other games: five scenes of the city, two and a half minutes, nothing to press. The scenes, the hour
+and the camera are the same on every PC and need no saved game, so results can be compared. It shows the average and the slowest 1 % of each scene, and whether the
+processor or the graphics card is the limit. Before, one had to play for three minutes, and the result depended on where. *Extras > Performance Test*.
+
+**New: send the result of a performance test**, if you want to. *Extras > Performance Test > Send the Result* shows every value first and asks; *Do Not Send* is the one
+marked. It tells us how the game runs on PCs we do not have. Nothing is ever sent by itself. What goes, and what does not:
+[docs/SETTINGS.md](docs/SETTINGS.md#performance-test).
+
+**Corrected: the performance test was held to the screen's rate.** The launcher turns VSync on by default and the test did not turn it off, so a 75 Hz screen gave at
+most 75 fps. Results of the old test are no longer shown.
+
+**Checked**: the European disc in English, British English, Portuguese, French and German: texts, subtitles and voices are the chosen ones. A whole performance test,
+from the launcher to the result: three in a row gave averages less than 1 % apart. The sending: what arrives is what the page shows. With a closed form or no internet it says so and keeps the result.
+
+**To update**: the launcher does it (*Extras > Updates*), or run the new installer on the same folder. The engine is compiled again, 5 to 45 minutes.
+
 ## 0.3.3 (30 December 2026)
 
 **The installer gets the tools by itself.** If this PC lacks Git, Python or the C++ tools, it downloads them from their makers' pages (200 MB instead of the 3 GB of

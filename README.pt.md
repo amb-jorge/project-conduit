@@ -52,6 +52,7 @@ como copiar o teu disco (em inglês): [Your copy of the game](docs/BUILDING.md#y
 - **Todas as línguas do teu disco**, escolhidas no lançador ou no jogo.
 - **Atualizações no lançador**: avisa quando há uma versão nova e instala-a com uma escolha. As gravações e as definições ficam, e podes voltar atrás.
 - **Um lançador no estilo do jogo**, com uma página que descarrega e verifica os componentes.
+- **Nada sobre ti ou o teu PC é enviado.** Só se quiseres, depois de um teste de desempenho, o resultado segue para nós sem nomes, e vês primeiro cada valor: [o que é enviado](docs/SETTINGS.md#performance-test).
 
 ## Instalar
 
