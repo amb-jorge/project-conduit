@@ -5,7 +5,8 @@ numbers below are the same ones.
 
 ## How to read the numbers
 
-- **Laptop**: Core Ultra 9 185H, integrated Arc graphics. **Desktop**: Ryzen 9 5900X, GeForce RTX 3070, 1440p.
+- **Desktop**: Ryzen 9 5900X, GeForce RTX 3070, 1440p. **Laptop**: Core Ultra 9 185H, integrated Arc graphics; its numbers are from engines of 24 and 25 December 2026, before
+  the first version published here. No version since has been tried on it.
 - **Bridge**: the crowd in front of the barricade in "The Escape", the worst scene for the processor that we found. **City**: standing still in Archer
   Square or on a street. **Walking**: a fixed route with running, jumping and shooting.
 - Frames per second are *drawn* frames; frames made by frame generation are given apart as *shown*.
@@ -16,7 +17,7 @@ numbers below are the same ones.
 
 | Whole engine | before | after |
 |---|---|---|
-| Laptop, bridge, 720p, no limit (rounds 7 to 12) | 44.0 | 73.5 and 75.1 |
+| Laptop, bridge, 720p, no limit (rounds 7 to 12, not tried since) | 44.0 | 73.5 and 75.1 |
 | Desktop, bridge, 1440p, engine of round 14 against round 17, two pairs | 80.7 and 79.1 | 106.5 and 97.6 |
 | the same, slowest 1 % of frames | 45.5 and 43.7 | 55.9 and 49.2 |
 | Desktop, bridge, 1440p, engine of round 22 against round 23, three runs each in turns, PC idle | 142 | 152 |

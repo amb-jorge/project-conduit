@@ -105,9 +105,9 @@ It can be stopped and started again. Later versions come through the launcher: *
 
 It was tested in the open city, at the bridge and in a few missions of the first island, not through the whole game. Known limits:
 
-- The speed was measured at the bridge, on the desktop only. Our own engine ran 18 minutes of fights in the city without an error. The missions after the
+- Tested on one PC: Ryzen 9 5900X and GeForce RTX 3070. Laptops, integrated graphics, handhelds and AMD cards have not been tried with this version.
+- The speed was measured at the bridge only. Our own engine ran 18 minutes of fights in the city without an error. The missions after the
   bridge and interiors have not been checked yet.
-- Tested on two PCs: Ryzen 9 5900X + GeForce RTX 3070, and Core Ultra 9 185H + its integrated Arc graphics. AMD cards have not been tried.
 - The Remaster looks have not been checked in interiors or at night. Skipping was tried on the opening film and on the scene at the bridge, not on every scene.
 - NVIDIA's frame generation through MFG-Unlocker has not been measured here.
 - DualSense and Switch Pro controllers are supported by the same code as the others, but nobody has tried them here.

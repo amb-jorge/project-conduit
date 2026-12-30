@@ -76,7 +76,7 @@ Upscaling and frame generation count from the next start of the game.
 | | Resolution | Upscaling | Look |
 |---|---|---|---|
 | RTX 3070, 1440p screen (tested) | 1440p | DLSS Quality | Remaster |
-| Integrated Arc, 1440p screen (tested) | 1080p | off: our own upscaler is faster there | Original |
+| Integrated Arc, 1440p screen (tested with an early engine only) | 1080p | off: our own upscaler is faster there | Original |
 | Integrated Radeon, handhelds (not tested) | 1080p | FSR Quality | Original or Remaster Light |
 
 With integrated graphics the engine also lowers the internal size by itself for a moment when the card cannot keep up (`RES_DYN`, `0` turns it off).
