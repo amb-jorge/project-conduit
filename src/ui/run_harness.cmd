@@ -17,5 +17,5 @@ copy /y "%REPO%\reborn\infamous-recomp\assets\menu_art.bin" "%OUT%\assets\" >nul
 copy /y "%REPO%\reborn\infamous-recomp\assets\pad_icons_ui.bin" "%OUT%\assets\" >nul
 if "%~4"=="" exit /b 0
 pushd "%OUT%"
-ui_harness.exe %*
+.\ui_harness.exe %*
 popd

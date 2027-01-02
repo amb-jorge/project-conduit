@@ -10,7 +10,7 @@
 //   ... --resolucao 1440 --fps 60 --janela --sem-limite --extra "K=V;K=V"      with --play / --dry-run: the same choices by hand
 //   Instalar ProjectConduit.exe             (this exe under that name, next to game\) the installer, Setup.cs; --para <folder>: without its window
 //   ProjectConduit.exe --shot <page>[:row] <file.png> [w h] [--pad-demo ps4|ps5|switch|xbox|xbox360[-idle]] [--no-game-font] [--lang en]
-//                                     draws a page to a picture: main graficos detalhe comando gravacoes repor componentes componente descarregar extras trofeus
+//                                     draws a page to a picture: main ecra imagem qualidade escala jogo avancado comando gravacoes repor componentes componente descarregar extras trofeus
 //                                     teste erro falta confirmar preparar problema
 using System;
 using System.Collections.Generic;

@@ -27,7 +27,7 @@ int main(int n, char** a)
     T[nt].n = "look"; T[nt].p = g_look_p[look]; T[nt++].c = 16; T[nt].n = "lights"; T[nt].p = g_lights_p[li]; T[nt++].c = 4; T[nt].n = "modern"; T[nt].p = g_modern_p[mo]; T[nt++].c = 8; T[nt].n = "modernq"; T[nt].p = g_modern_q[mo]; T[nt++].c = 4;
     static const char* const kn[8] = { "kA", "kG", "kF", "kR", "kW", "kB", "kT", "kC" }; for (int t = 0; t < 8; t++) { T[nt].n = kn[t]; T[nt].p = g_look2[t]; T[nt++].c = 4; }
     for (int k = 0; k < np; k++) for (int t = 0; t < nt; t++) { const size_t z = strlen(T[t].n); if (!strncmp(P[k], T[t].n, z) && P[k][z] == '=') { const char* s = P[k] + z + 1; for (int j = 0; j < T[t].c && *s; j++) { char* e; const double v = strtod(s, &e); if (e != s) T[t].p[j] = (float)v; s = *e ? e + 1 : e; } } }
-    g_look = look; g_lights = li; g_modern = mo; g_mat = 2; g_ps3_soft = 2; if (hl) _putenv_s("LOOK_HLSL", hl);
+    g_look = look; g_lights = li; g_modern = mo; g_mat = 2; g_bloom = g_far_blur = 2; g_haze = 1; if (hl) _putenv_s("LOOK_HLSL", hl);
     CK(D3D12CreateDevice(NULL, D3D_FEATURE_LEVEL_11_0, &IID_ID3D12Device, (void**)&dev)); D3D12_COMMAND_QUEUE_DESC qd; memset(&qd, 0, sizeof qd); CK(ID3D12Device_CreateCommandQueue(dev, &qd, &IID_ID3D12CommandQueue, (void**)&q));
     CK(ID3D12Device_CreateCommandAllocator(dev, D3D12_COMMAND_LIST_TYPE_DIRECT, &IID_ID3D12CommandAllocator, (void**)&al)); CK(ID3D12Device_CreateCommandList(dev, 0, D3D12_COMMAND_LIST_TYPE_DIRECT, al, NULL, &IID_ID3D12GraphicsCommandList, (void**)&cl));
     CK(ID3D12Device_CreateFence(dev, 0, D3D12_FENCE_FLAG_NONE, &IID_ID3D12Fence, (void**)&fe)); ev = CreateEventA(NULL, 0, 0, NULL);

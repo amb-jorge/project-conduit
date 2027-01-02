@@ -103,9 +103,9 @@ It can be stopped and started again. Later versions come through the launcher: *
 
 ## First start
 
-- The game starts in **English** with the **Original** look. Game language: *Settings > Language*. Look: *Settings > Graphics > Look*, or in the
+- The game starts in **English** with the **Original** look. Game language: *Settings > Game*. Look: *Settings > Picture > Look*, or in the
   game under *Pause > Settings*, where it changes at once.
-- The launcher is in English or Portuguese (*Settings > Language*).
+- The launcher is in English or Portuguese (*Settings > Game*).
 - Low frame rate with an NVIDIA card that is hardly busy? See [docs/SETTINGS.md](docs/SETTINGS.md#nvidia-the-card-runs-slowly).
 
 ## Questions

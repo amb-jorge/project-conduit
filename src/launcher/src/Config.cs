@@ -329,6 +329,12 @@ namespace Launcher
                 { game.Set("LOOK", "0"); game.Set("LIGHTS", "0"); game.Set("MODERN", "4"); }
                 game.Set("LOOK_V", "2"); game.Save();
             }
+            // until 0.3.6 bloom, haze and the blur of the distance were one setting, and that blur had a second one of its own in launcher.ini
+            string soft = game.Get("PS3_SOFT"), blur = own.Get("DEPTH_BLUR");
+            if (soft != null && game.Get("BLOOM") == null) { game.Set("BLOOM", soft); game.Set("HAZE", soft == "0" ? "0" : "1"); game.Set("FAR_BLUR", soft); }
+            if (!FirstRun && (blur == "0" || blur == "2" && (game.Get("FAR_BLUR") ?? "0") == "0")) game.Set("FAR_BLUR", blur == "0" ? "2" : "1");      // whichever of the two took more of it away
+            if (soft != null || !FirstRun && blur != null) { game.Set("PS3_SOFT", null); game.Save(); }
+            if (!FirstRun && blur != null) { own.Set("DEPTH_BLUR", null); own.Save(); }
         }
         void VsyncChosen() { if (own.Get("LAUNCHER_VSYNC") == null) { own.Set("LAUNCHER_VSYNC", "1"); own.Save(); } }
         /// <summary>After a session: the game's menu may have changed settings.ini.</summary>
@@ -338,7 +344,7 @@ namespace Launcher
         /// <summary>Keys the in-game menu keeps in settings.ini (s_mi in rsx_ui_overlay.c, load_settings_ini in main.cpp). Any other
         /// key the game would only see as an environment variable, and its menu would drop it from the file.</summary>
         static readonly HashSet<string> MenuKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-            "FULLSCREEN", "PRESENT_VSYNC", "UI_FPS_CAP", "KBM_GLYPHS", "PAD_MOUSE_SPEED", "RES_SCALE", "ASPECT", "SHADOWS", "TEX_ANISO", "TEX_MIPS", "UPSCALER", "DLSS_PRESET", "FSR_FG", "PS3_LANG", "LOOK", "LIGHTS", "MODERN", "PS3_SOFT", "TEX_HD", "MATERIALS", "SHADOW_HD", "SHADOW_DIST", "LOD_LIGHT", "CITY_BLOCKS", "MAP_ICONS", "CROWD", "LOW_LATENCY", "PRESENT_BUFFERS", "PAD_DZ_LEFT", "PAD_DZ_RIGHT", "PAD_CAM_ACCEL", "JUMP_HZ", "SKIP_INTRO", "HUD_NATIVE" };
+            "FULLSCREEN", "PRESENT_VSYNC", "UI_FPS_CAP", "SHOW_FPS", "KBM_GLYPHS", "PAD_MOUSE_SPEED", "RES_SCALE", "ASPECT", "SHADOWS", "TEX_ANISO", "TEX_MIPS", "UPSCALER", "DLSS_PRESET", "FSR_FG", "PS3_LANG", "LOOK", "LIGHTS", "MODERN", "BLOOM", "HAZE", "FAR_BLUR", "TEX_HD", "MATERIALS", "SHADOW_HD", "SHADOW_DIST", "LOD_LIGHT", "CITY_BLOCKS", "MAP_ICONS", "CROWD", "LOW_LATENCY", "PRESENT_BUFFERS", "PAD_DZ_LEFT", "PAD_DZ_RIGHT", "PAD_CAM_ACCEL", "JUMP_HZ", "SKIP_INTRO", "HUD_NATIVE" };
 
         List<KeyValuePair<string, string>> Defaults(Options o)
         {
@@ -420,7 +426,7 @@ namespace Launcher
             bool fresh = set.Items.Count == 0; int hz = Native.RefreshRate();
             if (fresh) foreach (var kv in Defaults(o)) set[kv.Key] = kv.Value;
             if (o.Resolution != null) set["RES_SCALE"] = Scale(o.Resolution);
-            if (o.Fps >= 0) set["UI_FPS_CAP"] = (o.Fps >= hz ? 0 : o.Fps).ToString(CultureInfo.InvariantCulture);
+            if (o.Fps >= 0) set["UI_FPS_CAP"] = (o.Fps == hz ? 0 : o.Fps).ToString(CultureInfo.InvariantCulture);
             if (o.Windowed) set["FULLSCREEN"] = "0";
             foreach (var kv in set.Items) v[kv.Key] = kv.Value;
 

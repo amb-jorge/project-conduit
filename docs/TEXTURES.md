@@ -51,7 +51,7 @@ and an 8 GB card.
    powershell -ExecutionPolicy Bypass -File src\texhd\fazer.ps1 -Usrdir "D:\Dumps\inFamous\PS3_GAME\USRDIR" -Out "dist\texturas-hd" -Python .venv\Scripts\python.exe
    ```
 
-4. Start the launcher and choose *Settings > Graphics > Look > Remaster*.
+4. Start the launcher and choose *Settings > Picture > Look > Remaster*.
 
 An empty file `build\ia\parar` stops the long step after the current picture; delete it and run the same command to go on.
 

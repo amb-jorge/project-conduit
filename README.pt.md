@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 -Game "D:\Dumps\inFamous.iso"
 
 As versões seguintes chegam pelo lançador: *Extras > Atualizações*.
 
-O jogo e o lançador começam em **inglês** e com o aspeto **Original**. Mudas a língua do jogo e a do lançador em *Settings > Language*, e o aspeto em *Settings > Graphics > Look* ou, no jogo, em *Pausa > Definições*.
+O jogo e o lançador começam em **inglês** e com o aspeto **Original**. Mudas a língua do jogo e a do lançador em *Settings > Game*, e o aspeto em *Settings > Picture > Look* ou, no jogo, em *Pausa > Definições*.
 
 **Testado num só PC**: Ryzen 9 5900X e GeForce RTX 3070, na cidade, na ponte e em algumas missões da primeira ilha. Portáteis, placas integradas, consolas de mão e placas AMD
 ainda não foram experimentados com esta versão. O resto do que falta testar: [State](README.md#state) (em inglês).

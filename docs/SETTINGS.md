@@ -17,9 +17,9 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 | Resolution | `RES_SCALE` | `1` 720p, `1.5` 1080p, `2` 1440p, `2.5` 1800p, `3` 2160p |
 | Picture Shape | `ASPECT` | `auto`, `16:9`, `16:10` (more picture above and below) |
 | Upscaling and its Quality | `UPSCALER` | `off`; `dlaa`, `dlss_quality`, `dlss_balanced`, `dlss_performance`; `xess_…` and `fsr_…` with `native`, `quality`, `balanced`, `performance` |
-| DLSS Model (only with DLSS) | `DLSS_PRESET` | `0` best picture, `E` faster (171 instead of 160 fps on an RTX 3070 at the bridge; an older model, may leave more traces behind moving things) |
+| DLSS Model (NVIDIA RTX only) | `DLSS_PRESET` | `0` best picture, `E` faster (171 instead of 160 fps on an RTX 3070 at the bridge; an older model, may leave more traces behind moving things) |
 | Frame Generation and Multiply by | `FSR_FG` | `0` off, `1` FSR 2x, `2` XeSS 2x, `3` `4` XeSS 3x 4x (Intel Arc), `5` `6` `7` DLSS 2x 3x 4x (needs MFG-Unlocker) |
-| Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, or 30 to 240 |
+| Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, `999` no limit, or 30 to 240 |
 | Low Latency | `LOW_LATENCY` | `0` off, `1` on (any card), `2` with NVIDIA Reflex, `3` Reflex + Boost |
 | Buffering | `PRESENT_BUFFERS` | `3` triple, `2` double |
 | Sharp HUD (only with upscaling) | `HUD_NATIVE` | `0`, `1`: health, map and text at the size of the screen |
@@ -27,6 +27,7 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 | Skip Intro Logos | `SKIP_INTRO` | `0`, `1` |
 | Display Mode | `FULLSCREEN` | `1`, `0`; F11 while playing |
 | Screen Refresh Rate | `SCREEN_HZ` | `0` as in Windows, `max` the highest, only while the game runs |
+| FPS Counter | `SHOW_FPS` | `0`, `1`, `2` also the time of each picture and the slowest 1 % of the last ten seconds; F1 while playing. With frame generation: *FPS* is what the game draws, *FG* what reaches the screen |
 | VSync | `PRESENT_VSYNC` | `1`, `0`; always off with frame generation |
 | Game Language | `PS3_LANG` | `english` (default), `british`, `portuguese`, `spanish`, `french`, `german`, `italian`, `dutch`, `polish`, `russian`, `korean`, `chinese_t`; the menus list those on your disc |
 | Language of these menus | `LAUNCHER_LANG` | `en` (default), `pt` |
@@ -49,13 +50,15 @@ A choice that the card does not have, from a file of another PC for example, is 
 
 | Menu | Name | Values |
 |---|---|---|
-| **Look** | | *Original*, *Remaster Light*, *Remaster*, *Remaster Classic* set the seven rows below together; *Custom* shows them |
+| **Look** | | *Original*, *Remaster Light*, *Remaster*, *Remaster Classic* set the nine rows below together. Change one of the first seven and it says *Custom* |
+| Bloom | `BLOOM` | `0` Original, `1` Less, `2` Off: the game's own glare around lights and sky. Changes at once |
+| Haze | `HAZE` | `0` Original, `1` Less, `2` Off: the game's veil over what is far away. Changes at once |
+| Distance Blur | `FAR_BLUR` | `0` Original, `1` Less, `2` Off. Changes at once |
 | Colour Style | `LOOK` | `0` Original, `1` Warm, `2` Sunset, `3` Cinema, `4` Vivid, `5` Cold, `6` Modern |
-| Light Glow | `LIGHTS` | `0` to `3` |
+| Extra Light Glow | `LIGHTS` | `0` off, to `3`: ours, on top of the game's bloom |
 | Modern Effects | `MODERN` | `0` off, `4` natural, `1` shadows and light, `2` full, `3` wet streets |
 | Materials | `MATERIALS` | `0` to `2` |
 | Sun Shadows | `SHADOW_HD` | `0` Original, `1` Soft, `2` Ultra |
-| PS3 Haze and Blur | `PS3_SOFT` | `0` Original, `1` Less, `2` None |
 | Textures | `TEX_HD` | `0` Original, `1` HD, `2` Remaster; only with the [packs](TEXTURES.md) |
 | Sharpness | `OUT_SHARP` | `0` to `1` |
 | Shadow Distance | `SHADOW_DIST` | `1` PS3 (30 m), `1.5`, `2`, `3`: the near ones get a little coarser, so best with *Soft* or *Ultra* |
@@ -65,17 +68,18 @@ A choice that the card does not have, from a file of another PC for example, is 
 | Detail Distance | `LOD_CLASS_SCALE` | `1` PS3, `1.5`, `2`: costs processor time |
 | Far Detail | `LOD_LIGHT` | `0` Original, `1` Lighter Shadows, `2` Light, `3` Lighter: distant things take their plain form earlier, for more fps. Changes at once |
 | People and Traffic | `CROWD` | `0` Original, `1` Fewer (60 %), `2` Few (35 %). Changes at once |
-| Distance Blur | `DEPTH_BLUR` | `1` as the game, `2` moderate, `0` off |
 | City Blocks in Full | `CITY_BLOCKS` | `8` PS3, `10`, `12`, `16`: how many blocks around you are the real ones; costs fps. Changes at once |
 | Parkour Grab Search | `JUMP_HZ` | `0` every frame, `120`, `90`, `60`, `30` times a second: less work while Cole is in the air |
 | Parked Cars | `CAR_PARK_SCALE` | `1` PS3, `1.5`, `2`, `3` |
 
-| Look | `LOOK` | `LIGHTS` | `MODERN` | `MATERIALS` | `SHADOW_HD` | `PS3_SOFT` | `TEX_HD` |
-|---|---|---|---|---|---|---|---|
-| Original | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Remaster Light | 0 | 0 | 4 | 1 | 1 | 2 | 1 |
-| Remaster | 0 | 0 | 4 | 2 | 2 | 2 | 2 |
-| Remaster Classic | 6 | 2 | 3 | 2 | 2 | 2 | 2 |
+| Look | `BLOOM` | `HAZE` | `FAR_BLUR` | `LOOK` | `LIGHTS` | `MODERN` | `MATERIALS` | `SHADOW_HD` | `TEX_HD` |
+|---|---|---|---|---|---|---|---|---|---|
+| Original | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Remaster Light | 2 | 1 | 2 | 0 | 0 | 4 | 1 | 1 | 1 |
+| Remaster | 2 | 1 | 2 | 0 | 0 | 4 | 2 | 2 | 2 |
+| Remaster Classic | 2 | 1 | 2 | 6 | 2 | 3 | 2 | 2 | 2 |
+
+Until 0.3.6 bloom, haze and distance blur were one setting, `PS3_SOFT`. A file that still has it is converted at the next start.
 
 ## Controls
 
@@ -160,6 +164,7 @@ run, which is the only fair way to compare on a laptop.
 | `OUT_SCALE` | what the picture is enlarged to when it is drawn smaller, by our own upscaler or by DLSS, XeSS and FSR: `1.5` 1080p, `2` 1440p. The launcher takes the size of the screen, at most 1440p |
 | `SPU_SMC_STAT=1`, `CROWD_STATS=1`, `ANIM_PAR_STATS=1` | where SPU code still runs in the interpreter, people and cars, animation lists |
 | `PERF=1`, `GPUPROF=2` or `3`, `SHOWN_STAT=1`, `MAINSTEPS=1` | measurements, written to the log |
+| `DEPTH_BLUR` | `0` does not draw the game's distance blur at all, `2` holds back the stronger blur of the areas without power |
 | `PROMPTS_HD`, `MOVIE_EDGE` | HD button icons, fix for the edge of films |
 | `CUTSCENE_SKIP` | hold Circle (B, Esc) to skip a scene |
 

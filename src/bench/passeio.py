@@ -11,7 +11,7 @@ g = subprocess.Popen(PS + ["start", "-Name", "drive", "-Build", os.environ["PROF
 pts = open(os.path.join(R, "work", "ponte_path.txt")).read().split(); stops = [int(q) for q in os.environ.get("PARAGENS", "0,7,13,20,28,36,44,60,72,85").split(",")]
 try:
     time.sleep(26); sys.argv = ["x", tag]; exec(open(os.path.join(H, "abmem.py")).read().split("def snap()")[0].replace("ABSPEC", "PATH"))
-    names = ["g_look", "g_lights", "g_modern", "g_mat", "g_ps3_soft", "g_shadow_hd", "g_texhd"]; now = {n: rd(addr(n)) for n in names}; req = os.path.join(B, "foto_req"); n = 0
+    names = ["g_look", "g_lights", "g_modern", "g_mat", "g_bloom", "g_haze", "g_far_blur", "g_shadow_hd", "g_texhd"]; now = {n: rd(addr(n)) for n in names}; req = os.path.join(B, "foto_req"); n = 0
     def shot(f):
         open(req, "w").close()
         for _ in range(120):

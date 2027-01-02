@@ -5,7 +5,7 @@
  *
  * A scene is name=steps; the frame after the last step is saved as <out dir>\<name>.bmp.  Steps, separated by commas:
  *   open quit close       what the game's pause-menu entries ask for / Esc
- *   up down left right ok back, or up*4            one press each
+ *   up down left right ok back l1 r1, or up*4            one press each
  *   mouse:X:Y             pointer at layout position (1280 x 720), moved;  click:X:Y  and left button;  rclick:X:Y
  *   yesno:<text> okbox:<text>  open a system dialog (_ = space);  answer  prints its result
  *   f10                   the trainer page (a stand-in for the title's table)
@@ -44,7 +44,9 @@ static BOOL h_post(HWND w, UINT m, WPARAM a, LPARAM b) { (void)w; (void)b; print
 
 volatile int g_win_fullscreen = 0, g_fs_cutscene_open = 0, g_input_kbm = 0, g_pad_family = 0; volatile unsigned g_pad_file_held = 0;
 /* what the menu changes in the rest of the engine */
-volatile int g_look = 0, g_lights = 0, g_modern = 0, g_mat = 0, g_shadow_hd = 0, g_ps3_soft = 0, g_texhd = 0, g_look_pause = 0, g_lod_light = 0, g_crowd = 0, g_scene = 0, g_skip = 0, g_scene_fast = 0;
+volatile int g_look = 0, g_lights = 0, g_modern = 0, g_mat = 0, g_shadow_hd = 0, g_bloom = 0, g_haze = 0, g_far_blur = 0, g_texhd = 0, g_look_pause = 0, g_lod_light = 0, g_crowd = 0, g_scene = 0, g_skip = 0, g_scene_fast = 0;
+volatile int g_pad_model = 0, g_set_city_blocks = 8, g_set_map_icons = 1, g_set_hud_native = 0; volatile int g_shadow_dist = 100;
+int rsx_nv_reflex_there(void) { return 1; }
 volatile unsigned g_pad_title_digital = 0;
 int infamous_scene_poll(void) { return 0; }
 void infamous_skip(void) {}
@@ -149,9 +151,9 @@ int main(int c, char** v)
             int n = 1; char* st = strchr(t, '*'); if (st && !strchr(t, ':')) { n = atoi(st + 1); *st = 0; }
             float x = 0, y = 0; char* co = strchr(t, ':'); if (co) sscanf(co + 1, "%f:%f", &x, &y);
             const float k = h_h / 720.0f, ox = (h_w / k - 1280.0f) * 0.5f; const POINT at = { (LONG)((x + ox) * k), (LONG)(y * k) };
-            static const struct { const char* n; unsigned m; } key[] = { { "up", 0x10 }, { "down", 0x40 }, { "left", 0x80 }, { "right", 0x20 }, { "ok", 0x4000 }, { "back", 0x2000 } };
+            static const struct { const char* n; unsigned m; } key[] = { { "up", 0x10 }, { "down", 0x40 }, { "left", 0x80 }, { "right", 0x20 }, { "ok", 0x4000 }, { "back", 0x2000 }, { "l1", 0x400 }, { "r1", 0x800 } };
             int done = 0;
-            for (int j = 0; j < 6; j++) if (!strcmp(t, key[j].n)) { while (n--) press(key[j].m); done = 1; }
+            for (int j = 0; j < 8; j++) if (!strcmp(t, key[j].n)) { while (n--) press(key[j].m); done = 1; }
             if (done) continue;
             if (!strcmp(t, "open") || !strcmp(t, "quit")) { g_uiov_request = *t == 'o' ? 1 : 2; run(300); }
             else if (!strncmp(t, "fade:", 5)) { g_uiov_request = 1; frame(NULL); h_now += atoi(co + 1); settle = 0; }

@@ -216,7 +216,7 @@ namespace Launcher
     sealed class SettingsPage : ListPage
     {
         public override string Title { get { return L.S("settings"); } }
-        protected override void Build() { Y0 = 160; Step = 51; Fill(); }
+        protected override void Build() { Y0 = 156; Step = 47; Fill(); }
         void Fill()
         {
             Rows.Clear();
@@ -233,33 +233,35 @@ namespace Launcher
     // one page of options; L1 and R1 go to the next one
     sealed class OptionsPage : ListPage
     {
-        public const int Display = 0, Graphics = 1, Upscaling = 2, World = 3, Keys = 4, Tongue = 5;
-        public static readonly string[] Names = { "o.display", "o.graphics", "o.upscaling", "o.world", "o.keys", "o.lang" };
+        // the same pages as in the game's own menu (s_page in rsx_ui_overlay.c); there is nothing that only shows with another choice, but for the rows of an upscaler
+        public const int Display = 0, Picture = 1, Detail = 2, Upscaling = 3, Keys = 4, Game = 5, Advanced = 6;
+        public static readonly string[] Names = { "o.display", "o.picture", "o.quality", "o.upscaling", "o.keys", "o.game", "o.adv" };
         int tab; public OptionsPage(int t) { tab = t; }
-        // the "Look" row sets these together, and they only show with "Custom" (the same table as in the game's own menu, rsx_ui_overlay.c)
-        static readonly string[] LookKeys = { "LOOK", "LIGHTS", "MODERN", "MATERIALS", "SHADOW_HD", "PS3_SOFT", "TEX_HD" };
+        // the "Look" row sets these together (the same table as in the game's own menu, rsx_ui_overlay.c). The last two are on the page Quality and may be changed without leaving the look
+        static readonly string[] LookKeys = { "LOOK", "LIGHTS", "MODERN", "MATERIALS", "BLOOM", "HAZE", "FAR_BLUR", "SHADOW_HD", "TEX_HD" }; const int LookOwn = 7;
         /// <summary>The look in English, for a result that is sent (Share.cs).</summary>
         public static string LookName(Config c)
         {
             string[] n = { "Original", "Remaster Light", "Remaster", "Remaster Classic" };
-            for (int k = 0; k < LookSets.Length; k++) if (Enumerable.Range(0, LookKeys.Length).All(i => c.Get(LookKeys[i], "0") == LookSets[k][i] || LookKeys[i] == "TEX_HD" && k > 0)) return n[k];
+            for (int k = 0; k < LookSets.Length; k++) if (Enumerable.Range(0, LookOwn).All(i => c.Get(LookKeys[i], "0") == LookSets[k][i])) return n[k];
             return "Custom";
         }
-        static readonly string[][] LookSets = { new[] { "0", "0", "0", "0", "0", "0", "0" }, new[] { "0", "0", "4", "1", "1", "2", "1" }, new[] { "0", "0", "4", "2", "2", "2", "2" }, new[] { "6", "2", "3", "2", "2", "2", "2" } };
+        static readonly string[][] LookSets = { new[] { "0", "0", "0", "0", "0", "0", "0", "0", "0" }, new[] { "0", "0", "4", "1", "2", "1", "2", "1", "1" }, new[] { "0", "0", "4", "2", "2", "1", "2", "2", "2" }, new[] { "6", "2", "3", "2", "2", "1", "2", "2", "2" } };
         string SetOf(int k, int i) { string v = LookSets[k][i]; int p = Cfg.P.TexPacks; return LookKeys[i] != "TEX_HD" || v == "0" || p == 3 ? v : p.ToString(); }   // one pack only: that one
-        bool custom;
         int LookNow()
         {
-            for (int k = 0; !custom && k < LookSets.Length; k++) { bool ok = true; for (int i = 0; i < LookKeys.Length; i++) if ((LookKeys[i] != "TEX_HD" || Cfg.P.HasTexHd) && Cfg.Get(LookKeys[i], "0") != SetOf(k, i)) ok = false; if (ok) return k; }
-            return LookSets.Length;
+            for (int k = 0; k < LookSets.Length; k++) if (Enumerable.Range(0, LookOwn).All(i => Cfg.Get(LookKeys[i], "0") == LookSets[k][i])) return k;
+            return LookSets.Length;      // none of them: "Custom", which is what the rows below make of a look and not something to choose
         }
+        /// <summary>A row that belongs to the look: changing it may turn the first row into "Custom".</summary>
+        Row Part(string id, string key) { return Opt(id, key, "0", new[] { "0", "1", "2" }, new[] { "look.0", "soft.1", "off" }, null, v => St.Refresh()); }
         Row LookRow()
         {
             string[] names = { "look.0", "style.1", "style.2", "style.old", "style.3" };
             return new Row(L.S("style"), () => L.S("style.d"), () => L.S(names[LookNow()]), d =>
             {
-                int k = (LookNow() + d + names.Length) % names.Length; custom = k == LookSets.Length;
-                for (int i = 0; !custom && i < LookKeys.Length; i++) if (LookKeys[i] != "TEX_HD" || Cfg.P.HasTexHd) Cfg.Set(LookKeys[i], SetOf(k, i), "0");
+                int k = (LookNow() + d + names.Length) % names.Length; if (k == LookSets.Length) k = (k + d + names.Length) % names.Length;
+                for (int i = 0; i < LookKeys.Length; i++) if (LookKeys[i] != "TEX_HD" || Cfg.P.HasTexHd) Cfg.Set(LookKeys[i], SetOf(k, i), "0");
                 Fill(); St.Refresh();
             });
         }
@@ -276,55 +278,58 @@ namespace Launcher
                     Rows.Add(Opt("shape", "ASPECT", "auto", new[] { "auto", "16:9", "16:10" }, new[] { "shape.auto", "16:9", "16:10" }));
                     int now = Native.RefreshRate(), max = Native.MaxRefresh();      // SCREEN_HZ (main.cpp): the screen's highest rate only while the game runs
                     if (max > now + 1 || Cfg.Get("SCREEN_HZ", "0") != "0") Rows.Add(Opt("hz", "SCREEN_HZ", "0", new[] { "0", "max" }, new[] { now + " Hz (Windows)", max + " Hz" }, () => L.F("hz.d", now, max)));
-                    Rows.Add(Opt("fps", "UI_FPS_CAP", "0", new[] { "0", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, new[] { "fps.mon", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, () => L.F("fps.d", Native.RefreshRate())));
-                    Rows.Add(Opt("vsync", "PRESENT_VSYNC", "1", new[] { "0", "1" }, new[] { "off.f", "on.f" }));
-                    Rows.Add(Host.HasDlss ? Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1", "2", "3" }, new[] { "off", "on", "lat.2", "lat.3" }) : Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1" }, new[] { "off", "on" }));
-                    Rows.Add(Opt("bufs", "PRESENT_BUFFERS", "3", new[] { "3", "2" }, new[] { "bufs.3", "bufs.2" }));
+                    Rows.Add(Opt("fps", "UI_FPS_CAP", "0", new[] { "0", "999", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, new[] { "fps.mon", "fps.none", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, () => L.F("fps.d", Native.RefreshRate())));
+                    Rows.Add(Opt("vsync", "PRESENT_VSYNC", "1", new[] { "0", "1" }, new[] { "off", "on" }));
+                    Rows.Add(Opt("fpsc", "SHOW_FPS", "0", new[] { "0", "1", "2" }, new[] { "off", "on", "fpsc.2" }));
                     break;
-                case Graphics:
-                    Rows.Add(LookRow()); if (St.Tex.Can && Cfg.P.TexPacks == 0) Rows.Add(new Row(L.S("tx.row"), () => L.S("tx.row.d"), () => St.Push(new TexPage()))); if (LookNow() == LookSets.Length) {
-                    Rows.Add(Opt("look", "LOOK", "0", new[] { "0", "6", "1", "2", "3", "4", "5" }, new[] { "look.0", "look.6", "look.1", "look.2", "look.3", "look.4", "look.5" }));
-                    Rows.Add(Opt("lights", "LIGHTS", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "lights.1", "lights.2", "lights.3" }));
-                    Rows.Add(Opt("modern", "MODERN", "0", new[] { "0", "4", "1", "2", "3" }, new[] { "modern.0", "modern.4", "modern.1", "modern.2", "modern.3" }));
-                    Rows.Add(Opt("mat", "MATERIALS", "0", new[] { "0", "1", "2" }, new[] { "look.0", "mat.1", "mat.2" }));
-                    Rows.Add(Opt("sunsh", "SHADOW_HD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "sunsh.1", "sunsh.2" }));
-                    Rows.Add(Opt("soft", "PS3_SOFT", "0", new[] { "0", "1", "2" }, new[] { "look.0", "soft.1", "soft.2" }));
-                    int tp = Cfg.P.TexPacks; if (tp != 0) Rows.Add(Opt("texhd", "TEX_HD", "0", tp == 3 ? new[] { "0", "1", "2" } : new[] { "0", tp.ToString() }, tp == 3 ? new[] { "texhd.0", "texhd.1", "texhd.2" } : new[] { "texhd.0", "texhd." + tp })); }
-                    Rows.Add(Opt("shadows", "SHADOWS", "1", onoff, new[] { "on.fp", "off.fp" }));
+                case Picture:
+                    Rows.Add(LookRow());
+                    Rows.Add(Part("bloom", "BLOOM")); Rows.Add(Part("haze", "HAZE")); Rows.Add(Part("farb", "FAR_BLUR"));      // the game's own glare, haze and blur of the distance: one row until 0.3.6, and only with "Custom"
+                    Rows.Add(Opt("look", "LOOK", "0", new[] { "0", "6", "1", "2", "3", "4", "5" }, new[] { "look.0", "look.6", "look.1", "look.2", "look.3", "look.4", "look.5" }, null, v => St.Refresh()));
+                    Rows.Add(Opt("lights", "LIGHTS", "0", new[] { "0", "1", "2", "3" }, new[] { "off", "lights.1", "lights.2", "lights.3" }, null, v => St.Refresh()));
+                    Rows.Add(Opt("modern", "MODERN", "0", new[] { "0", "4", "1", "2", "3" }, new[] { "modern.0", "modern.4", "modern.1", "modern.2", "modern.3" }, null, v => St.Refresh()));
+                    Rows.Add(Opt("mat", "MATERIALS", "0", new[] { "0", "1", "2" }, new[] { "look.0", "mat.1", "mat.2" }, null, v => St.Refresh()));
+                    break;
+                case Detail:
+                    int tp = Cfg.P.TexPacks; if (tp != 0) Rows.Add(Opt("texhd", "TEX_HD", "0", tp == 3 ? new[] { "0", "1", "2" } : new[] { "0", tp.ToString() }, tp == 3 ? new[] { "texhd.0", "texhd.1", "texhd.2" } : new[] { "texhd.0", "texhd." + tp }));
+                    else if (St.Tex.Can) Rows.Add(new Row(L.S("tx.row"), () => L.S("tx.row.d"), () => St.Push(new TexPage())));
                     Rows.Add(Opt("aniso", "TEX_ANISO", "-1", new[] { "-1", "0", "4", "8", "16" }, new[] { "aniso.game", "aniso.bi", "4x", "8x", "16x" }));
-                    Rows.Add(Opt("mips", "TEX_MIPS", "1", onoff, new[] { "on.mp", "off.mp" }));
-                    Rows.Add(Opt("mapic", "MAP_ICONS", "1", onoff, new[] { "mapic.1", "look.0" }));
-                    Rows.Add(Opt("blur", "DEPTH_BLUR", "1", new[] { "1", "2", "0" }, new[] { "blur.game", "blur.mod", "off.f" }));
+                    Rows.Add(Opt("shadows", "SHADOWS", "1", onoff, new[] { "on.fp", "off.fp" }));
+                    Rows.Add(Opt("sunsh", "SHADOW_HD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "sunsh.1", "sunsh.2" }));
+                    Rows.Add(Opt("shdist", "SHADOW_DIST", "1", new[] { "1", "1.5", "2", "3" }, new[] { "look.0", "x15", "2x", "3x" }));
+                    Rows.Add(Opt("lod", "LOD_CLASS_SCALE", "1", new[] { "1", "1.5", "2", "10" }, new[] { "lod.ps3", "x15", "2x", "lod.max" }));
+                    Rows.Add(Opt("far", "LOD_LIGHT", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "far.1", "far.2", "far.3" }));
+                    Rows.Add(Opt("blocks", "CITY_BLOCKS", "8", new[] { "8", "10", "12", "16" }, new[] { "blocks.8", "10", "12", "16" }));
+                    Rows.Add(Opt("crowd", "CROWD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "crowd.1", "crowd.2" }));
+                    Rows.Add(Opt("cars", "CAR_PARK_SCALE", "1", new[] { "1", "1.5", "2", "3" }, new[] { "lod.ps3", "x15", "2x", "3x" }));
                     break;
                 case Upscaling:
                     // first whose, then how. Only what this PC's graphics card can use (rsx_dlss.cpp): DLSS on NVIDIA RTX only; XeSS and FSR on all with new enough shaders; more than 2x by XeSS on Intel Arc only
                     Rows.Add(Pick("upsc", UpNow, d => { int was = UpNow(), t = Next(new[] { true, Host.HasDlss, Host.HasXess, Host.HasFsr }, was, d); int q = was == 0 ? 1 : Quality(); SetUp(t, q); }, () => L.S("maker." + UpNow()), () => (UpNow() == 0 ? null : Needs(Makers[UpNow()])) ?? UpText()));
                     if (UpNow() != 0) Rows.Add(Pick("upq", UpNow, d => SetUp(UpNow(), (Quality() + d + 4) % 4), () => L.S(UpNow() == 1 && Quality() == 0 ? "upq.dlaa" : "upq." + Quality()), () => L.S("upq.d")));
-                    if (UpNow() == 1) Rows.Add(Opt("dlssm", "DLSS_PRESET", "0", new[] { "0", "E" }, new[] { "dlssm.best", "dlssm.fast" }));
                     if (UpNow() != 0) Rows.Add(Opt("hudn", "HUD_NATIVE", "0", new[] { "0", "1" }, new[] { "off", "on" }));
                     Rows.Add(Pick("fgen", FgNow, d => { int t = Next(new[] { true, NvFrames, Host.HasXess, Host.HasFsr }, FgNow(), d); Cfg.Set("FSR_FG", t == 0 ? "0" : Rates(t)[0], "0"); }, () => FgNow() == 1 ? "NVIDIA DLSS (mod)" : L.S(FgNow() == 0 ? "off.f" : "maker." + FgNow()), FgText));
                     if (FgNow() != 0 && Rates(FgNow()).Length > 1) Rows.Add(Pick("fgx", FgNow, d => { var r = Rates(FgNow()); Cfg.Set("FSR_FG", r[(Math.Max(0, Array.IndexOf(r, Cfg.Get("FSR_FG", "0"))) + d + r.Length) % r.Length], "0"); }, () => 2 + Math.Max(0, Array.IndexOf(Rates(FgNow()), Cfg.Get("FSR_FG", "0"))) + "x", () => L.S("fgx.d")));
                     Rows.Add(Opt("sharp", "OUT_SHARP", "0.35", new[] { "0", "0.2", "0.35", "0.6", "1" }, new[] { "sharp.off", "sharp.low", "sharp.def", "sharp.high", "sharp.max" }));
-                    break;
-                case World:
-                    Rows.Add(Opt("lod", "LOD_CLASS_SCALE", "1", new[] { "1", "1.5", "2", "10" }, new[] { "lod.ps3", "x15", "2x", "lod.max" }));
-                    Rows.Add(Opt("far", "LOD_LIGHT", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "far.1", "far.2", "far.3" }));
-                    Rows.Add(Opt("shdist", "SHADOW_DIST", "1", new[] { "1", "1.5", "2", "3" }, new[] { "look.0", "x15", "2x", "3x" }));
-                    Rows.Add(Opt("blocks", "CITY_BLOCKS", "8", new[] { "8", "10", "12", "16" }, new[] { "blocks.8", "10", "12", "16" }));
-                    Rows.Add(Opt("crowd", "CROWD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "crowd.1", "crowd.2" }));
-                    Rows.Add(Opt("cars", "CAR_PARK_SCALE", "1", new[] { "1", "1.5", "2", "3" }, new[] { "lod.ps3", "x15", "2x", "3x" }));
                     break;
                 case Keys:
                     Rows.Add(Opt("x.mouse", "PAD_MOUSE_SPEED", "450", new[] { "0", "900", "650", "450", "325", "225" }, new[] { "off", "x.slow", "2", "3", "4", "x.fast" }));
                     Rows.Add(Opt("x.inv", "PAD_MOUSE_INVERT_Y", "0", new[] { "0", "1" }, new[] { "no", "yes" }));
                     Rows.Add(Opt("x.glyphs", "KBM_GLYPHS", "1", new[] { "1", "0", "3", "6", "7", "8", "4", "9", "5", "2" }, new[] { "x.auto", "x.pad", "DualShock 3", "DualShock 4", "DualSense", "Xbox 360", "Xbox One", "Xbox Series", "Switch Pro", "x.kbm" }));
                     break;
-                case Tongue:
+                case Game:
                     var langs = Cfg.P.Languages();      // only what this disc has
-                    Rows.Add(Opt("grab", "JUMP_HZ", "0", new[] { "0", "120", "90", "60", "30" }, new[] { "grab.0", "120/s", "90/s", "60/s", "30/s" }));
-                    Rows.Add(Opt("intro", "SKIP_INTRO", "0", new[] { "0", "1" }, new[] { "off", "on" }));
                     Rows.Add(Opt("lang", "PS3_LANG", "english", langs.ToArray(), langs.Select(x => "l." + x).ToArray(), () => { string v = Cfg.Get("PS3_LANG", "english"); return L.S(langs.Contains(v) && !Cfg.P.Spoken(v) ? "lang.text" : "lang.d"); }));
                     Rows.Add(new Row(L.S("uilang"), () => L.S("uilang.d"), () => L.Lang == "pt" ? "Português" : "English", d => { L.Set(L.Lang == "pt" ? "en" : "pt"); Cfg.Note("LAUNCHER_LANG", L.Lang); Fill(); St.Refresh(); }));
+                    Rows.Add(Opt("mapic", "MAP_ICONS", "1", onoff, new[] { "mapic.1", "look.0" }));
+                    Rows.Add(Opt("intro", "SKIP_INTRO", "0", new[] { "0", "1" }, new[] { "off", "on" }));
+                    break;
+                case Advanced:
+                    Rows.Add(Host.HasDlss ? Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1", "2", "3" }, new[] { "off", "on", "lat.2", "lat.3" }) : Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1" }, new[] { "off", "on" }));
+                    Rows.Add(Opt("bufs", "PRESENT_BUFFERS", "3", new[] { "3", "2" }, new[] { "bufs.3", "bufs.2" }));
+                    if (Host.HasDlss) Rows.Add(Opt("dlssm", "DLSS_PRESET", "0", new[] { "0", "E" }, new[] { "dlssm.best", "dlssm.fast" }));
+                    Rows.Add(Opt("mips", "TEX_MIPS", "1", onoff, new[] { "on.mp", "off.mp" }));
+                    Rows.Add(Opt("grab", "JUMP_HZ", "0", new[] { "0", "120", "90", "60", "30" }, new[] { "grab.0", "120/s", "90/s", "60/s", "30/s" }));
                     break;
             }
             Step = Rows.Count > 10 ? 394 / (Rows.Count - 1) : Rows.Count > 9 ? 42 : Rows.Count > 8 ? 46 : 50;

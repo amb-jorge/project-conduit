@@ -500,11 +500,12 @@ namespace Launcher
                 case "main": return st.Page;
                 case "definicoes": return new SettingsPage();
                 case "ecra": return new OptionsPage(OptionsPage.Display);
-                case "graficos": return new OptionsPage(OptionsPage.Graphics);
+                case "imagem": return new OptionsPage(OptionsPage.Picture);
                 case "escala": return new OptionsPage(OptionsPage.Upscaling);
-                case "mundo": return new OptionsPage(OptionsPage.World);
+                case "qualidade": return new OptionsPage(OptionsPage.Detail);
                 case "teclas": return new OptionsPage(OptionsPage.Keys);
-                case "idioma": return new OptionsPage(OptionsPage.Tongue);
+                case "jogo": return new OptionsPage(OptionsPage.Game);
+                case "avancado": return new OptionsPage(OptionsPage.Advanced);
                 case "comando": return new PadPage();
                 case "gravacoes": return new SavesPage();
                 case "repor": return new CopiesPage();

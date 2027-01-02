@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.7 (2 January 2027)
+
+Bug fixes and small improvements, and a frame rate counter: *Settings > Display*, or F1 while playing.
+
+**To update**: the launcher does it (*Extras > Updates*), or run the new installer on the same folder. The engine is compiled again, 5 to 45 minutes.
+
 ## 0.3.6 (2 January 2027)
 
 **Much better performance**, with many cores or with few.
