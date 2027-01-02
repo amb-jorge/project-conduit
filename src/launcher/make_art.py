@@ -1,7 +1,7 @@
-"""Draws the pictures of the launcher (art\\*.png, art\\icon.ico); the controllers are make_pads.py's. Nothing is read from the game: ink, paper, figure
+"""Draws the pictures of the launcher (art\\*.png); the controllers are make_pads.py's, the icon is make_icon.py's. Nothing is read from the game: ink, paper, figure
 and lightning are all computed here from noise and distance fields.
 
-usage: python make_art.py [name ...]      names: paper frame splat hero bolts stroke icon   (default: all)
+usage: python make_art.py [name ...]      names: paper frame splat hero bolts stroke   (default: all)
 Needs numpy, scipy and Pillow. Layout units are the game's 1280 x 720; S pixels per unit.
 """
 import math
@@ -586,32 +586,7 @@ def draw_bolts():
         k.save(f"bolt{i}.png")
 
 
-# ---------------------------------------------------------------- icon
-def draw_icon():
-    global S
-    old, S = S, 4
-    n = 256 * S
-    k = Ink(n, n)
-    blot(k, 128, 128, 88, 9100, dark=0.93, ring=1.22, cores=5, ring_a=0.9, ring_col=(236, 236, 236))
-    drops(k, ((36, 40, 7), (222, 52, 5), (228, 210, 8), (30, 205, 5), (52, 226, 3.5), (205, 30, 3)), 9101, (14, 14, 14), 1.0)
-    from PIL import ImageDraw
-    pts = [(150, 34), (82, 138), (122, 138), (98, 224), (178, 110), (134, 110), (168, 34)]
-    m = Image.new("L", (n, n))
-    ImageDraw.Draw(m).polygon([(x * S, y * S) for x, y in pts], fill=255)
-    m = np.asarray(m, np.float32) / 255
-    X, Y = grid(0, 0, n, n)
-    g = gaussian_filter(m, 14 * S)
-    k.over(0, 0, (52, 110, 240), np.clip(g * 1.7, 0, 1) * 0.95)
-    e = smooth(0.40, 0.60, gaussian_filter(m, 1.6 * S) + 0.05 * noise(n, n, 12 * S, 9102, 3))
-    k.over(0, 0, np.dstack([170 + 70 * smooth(224, 34, Y / S), 226 + 24 * smooth(224, 34, Y / S), np.full_like(X, 255)]), e)
-    a = (np.clip(np.dstack([k.rgb, k.a]), 0, 1) * 255 + 0.5).astype(np.uint8)
-    im = Image.fromarray(a).resize((256, 256), Image.LANCZOS)
-    S = old
-    im.save(os.path.join(OUT, "icon.ico"), sizes=[(v, v) for v in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
-    print("icon.ico")
-
-
-ALL = {"paper": draw_paper, "frame": draw_frame, "stroke": draw_stroke, "splat": draw_splat, "hero": draw_hero, "bolts": draw_bolts, "icon": draw_icon}
+ALL = {"paper": draw_paper, "frame": draw_frame, "stroke": draw_stroke, "splat": draw_splat, "hero": draw_hero, "bolts": draw_bolts}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

@@ -148,7 +148,7 @@ $Py = "$R\.venv\Scripts\python.exe"; $env:RB_PYTHON = $Py; $env:PYTHONUTF8 = '1'
 # ---------------------------------------------------------------- the game's code, made from your EBOOT
 $hops = "$R\work\hops.json", "$R\work\consts.json"      # recorded from your own game: docs\BUILDING.md
 if (-not (Test-Path $hops[0])) { $hops = "$S\pgo\spu_hops.json", $hops[1] }      # none: the counts of our games that come with the project
-$k = Key (@("$S\prepare_reborn.py", "$S\patch_*.py", "$S\spu_deadregs.py", "$S\spu_region.py", "$S\spu_vregs.py", "$S\plug_entries.py", "$S\spu_fuse.py", "$S\spu_lsk.py", "$S\spu_ins.py", "$S\spu_codelines.py", "$S\pgo\spu_hot.json") + $hops)
+$k = Key (@("$S\prepare_reborn.py", "$S\patch_*.py", "$S\spu_deadregs.py", "$S\spu_region.py", "$S\spu_vregs.py", "$S\plug_entries.py", "$S\spu_fuse.py", "$S\spu_lsk.py", "$S\spu_ins.py", "$S\spu_codelines.py", "$S\spu_div.py", "$S\pgo\spu_hot.json") + $hops)
 if (Todo 'code' $k) {
   Say 'code' 'Translating the game''s code (1 to 10 minutes)'
   Run 'prepare_reborn.py' { & $Py "$S\prepare_reborn.py" --elf $elf --python $Py --jobs $Jobs --regen }
@@ -156,7 +156,10 @@ if (Todo 'code' $k) {
 }
 if (Todo 'patches' $k) {
   Say 'patches' 'Optimising the translated code'
-  foreach ($p in 'spu_ins.py', 'spu_lsk.py') { Run $p { & $Py "$S\$p" --undo | Select-Object -Last 1 } }      # if this step was stopped half-way: spu_fuse.py wants the code without these two
+  $spu = "$R\reborn\infamous-recomp\spu"; $vis = "$spu\jobmod_50f371dc382d_e3D90\spu_recomp_rc.c"
+  Run 'patch_draw.py' { & $Py "$S\patch_draw.py" --undo | Select-Object -Last 1 }; Run 'patch_sea.py' { & $Py "$S\patch_sea.py" --undo | Select-Object -Last 1 }      # if this step was stopped half-way: spu_fuse.py wants the code without all these
+  Run 'patch_jobs.py' { & $Py "$S\patch_jobs.py" $spu --undo | Select-Object -Last 1 }; Run 'patch_vissort.py' { & $Py "$S\patch_vissort.py" $vis --undo | Select-Object -Last 1 }
+  foreach ($p in 'spu_ins.py', 'spu_lsk.py') { Run $p { & $Py "$S\$p" --undo | Select-Object -Last 1 } }
   foreach ($p in @('patch_mainloop.py'), @('patch_ctr64.py'), @('patch_aspect.py'), @('patch_stvx.py'), @('patch_anim.py'), @('patch_main.py'), @('spu_deadregs.py', "$R\reborn\infamous-recomp\spu")) { $a = @("$S\$($p[0])") + @($p | Select-Object -Skip 1); Run $p[0] { & $Py @a | Select-Object -Last 1 } }
   if (Test-Path $hops[0]) {
     $a = @("$S\spu_region.py", $hops[0], '--mod', 'jobmod_2e6aac'); if (Test-Path $hops[1]) { $a += '--const', $hops[1] }
@@ -169,6 +172,8 @@ if (Todo 'patches' $k) {
   Run 'spu_fuse.py' { & $Py "$S\spu_fuse.py" --all | Select-Object -Last 1 }      # after the others: it takes their blocks as they are
   Run 'spu_lsk.py' { & $Py "$S\spu_lsk.py" | Select-Object -Last 1 }
   Run 'spu_ins.py' { & $Py "$S\spu_ins.py" | Select-Object -Last 1 }
+  foreach ($p in 'spu_div.py', 'patch_draw.py', 'patch_sea.py', 'patch_part.py') { Run $p { & $Py "$S\$p" | Select-Object -Last 1 } }
+  Run 'patch_vissort.py' { & $Py "$S\patch_vissort.py" $vis | Select-Object -Last 1 }; Run 'patch_jobs.py' { & $Py "$S\patch_jobs.py" $spu | Select-Object -Last 1 }
   Run 'spu_codelines.py' { & $Py "$S\spu_codelines.py" $elf | Select-Object -Last 1 }
   Done 'patches' $k
 }
@@ -178,6 +183,7 @@ if (Todo 'art' $k) {
   New-Item -ItemType Directory -Force "$R\reborn\infamous-recomp\assets" | Out-Null
   Run 'make_menu_art.py' { & $Py "$S\ui\make_menu_art.py" "$R\reborn\infamous-recomp\assets\menu_art.bin" }
   Run 'make_pad_prompts.py' { & $Py "$S\ui\make_pad_prompts.py" --game "$R\Infamous" }
+  Run 'make_map_icons.py' { & $Py "$S\ui\make_map_icons.py" --game "$R\Infamous" }
   Done 'art' $k
 }
 if ($NoBuild) { 'Ready to compile.'; exit 0 }
@@ -190,10 +196,13 @@ if (-not (Test-Path $mine) -and (Test-Path $tool)) {
   if (-not (Test-Path $ours) -or -not (Test-Path "$ours.key") -or (Get-Content "$ours.key" -TotalCount 1) -ne $k) { Run 'pgo_pack.py' { & $Py "$S\pgo_pack.py" use $tool $R $ours | Select-Object -Last 1 }; Set-Content "$ours.key" $k }
 }
 $env:RB_PROFILE = @($mine, $ours, "$R\reborn\installer\pgo\infamous.profdata") | Where-Object { Test-Path $_ } | Select-Object -First 1
-$k = Key "$S\build_reborn.cmd", $env:RB_PROFILE
+# a processor without AVX2 gets a build of its own (SSE4.1): CMake asks it by itself; the small program for the HD textures is told here. INF_NO_AVX2=1: as if this one had none, for tests
+Add-Type -Namespace Inf -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);'
+$old = $env:INF_NO_AVX2 -or -not [Inf.Cpu]::IsProcessorFeaturePresent(40); $env:TEXHD_ARCH = if ($old) { ' ' } else { '/arch:AVX2' }
+$k = Key @("$S\build_reborn.cmd", $env:RB_PROFILE) "$env:INF_NO_AVX2"
 if (Todo 'build' $k) {
   Say 'build' 'Compiling (3 to 40 minutes)'
-  $env:RB_EXTRA = '-DPORT_PPU_VR=ALL -DPORT_PPU_ABI=ON'; $env:BUILD_ARGS = "-j $Jobs"; $log = "$state\build.log"
+  $env:RB_EXTRA = '-DPORT_PPU_VR=ALL -DPORT_PPU_ABI=ON' + $(if ($env:INF_NO_AVX2) { ' -DPORT_CPU_AUTO_SIMULATE=ON' }); $env:BUILD_ARGS = "-j $Jobs"; $log = "$state\build.log"
   "profile: $env:RB_PROFILE"; "log:     $log"
   $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $env:RB_LOG = $log; & "$S\build_reborn.cmd" build-release; $c = $LASTEXITCODE; $ErrorActionPreference = $e
   if ($c -or -not (Test-Path "$R\reborn\infamous-recomp\build-release\inFamousRecomp.exe")) { if (-not $Ui) { Get-Content $log -Tail 25 }; Fail "The build failed; everything it said is in`n$log" }

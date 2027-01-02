@@ -53,6 +53,7 @@ namespace Launcher
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateHardLink(string made, string existing, IntPtr none);
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint f);
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int what, uint f, IntPtr a, IntPtr b);
 
         public static void Run(string root, string to, bool desktop, bool menu, Action<double> step)
         {
@@ -104,6 +105,7 @@ namespace Launcher
                 object k = sh.GetType().InvokeMember("CreateShortcut", call, null, sh, new object[] { where + @"\Project Conduit.lnk" });
                 foreach (var kv in new[] { new[] { "TargetPath", to + @"\ProjectConduit.exe" }, new[] { "WorkingDirectory", to }, new[] { "Description", "Project Conduit" } }) k.GetType().InvokeMember(kv[0], set, null, k, new object[] { kv[1] });
                 k.GetType().InvokeMember("Save", call, null, k, null);
+                SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);      // Windows keeps the old picture of a program that was updated: ask it to look again
             }
             catch (Exception) { }      // no shortcut is no reason to stop: the game is there
         }

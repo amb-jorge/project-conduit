@@ -4,7 +4,7 @@ rem Needs only a Roslyn compiler (Visual Studio 2022 Build Tools, or the .NET SD
 rem it compiles against the framework installed in Windows.   build.cmd art = draw art\ again first (Python, numpy, scipy, Pillow)
 setlocal
 cd /d "%~dp0"
-if /i "%~1"=="art" ( python make_art.py || exit /b 1 )
+if /i "%~1"=="art" ( python make_art.py || exit /b 1 & python make_icon.py || exit /b 1 )
 
 set "FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
 if not exist "%FW%\WPF\PresentationFramework.dll" ( echo .NET Framework 4.8 with WPF not found in "%FW%". & exit /b 1 )

@@ -338,7 +338,7 @@ namespace Launcher
         /// <summary>Keys the in-game menu keeps in settings.ini (s_mi in rsx_ui_overlay.c, load_settings_ini in main.cpp). Any other
         /// key the game would only see as an environment variable, and its menu would drop it from the file.</summary>
         static readonly HashSet<string> MenuKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-            "FULLSCREEN", "PRESENT_VSYNC", "UI_FPS_CAP", "KBM_GLYPHS", "PAD_MOUSE_SPEED", "RES_SCALE", "ASPECT", "SHADOWS", "TEX_ANISO", "TEX_MIPS", "UPSCALER", "DLSS_PRESET", "FSR_FG", "PS3_LANG", "LOOK", "LIGHTS", "MODERN", "PS3_SOFT", "TEX_HD", "MATERIALS", "SHADOW_HD", "LOD_LIGHT", "CROWD" };
+            "FULLSCREEN", "PRESENT_VSYNC", "UI_FPS_CAP", "KBM_GLYPHS", "PAD_MOUSE_SPEED", "RES_SCALE", "ASPECT", "SHADOWS", "TEX_ANISO", "TEX_MIPS", "UPSCALER", "DLSS_PRESET", "FSR_FG", "PS3_LANG", "LOOK", "LIGHTS", "MODERN", "PS3_SOFT", "TEX_HD", "MATERIALS", "SHADOW_HD", "SHADOW_DIST", "LOD_LIGHT", "CITY_BLOCKS", "MAP_ICONS", "CROWD", "LOW_LATENCY", "PRESENT_BUFFERS", "PAD_DZ_LEFT", "PAD_DZ_RIGHT", "PAD_CAM_ACCEL", "JUMP_HZ", "SKIP_INTRO", "HUD_NATIVE" };
 
         List<KeyValuePair<string, string>> Defaults(Options o)
         {

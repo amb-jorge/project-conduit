@@ -10,10 +10,11 @@ The logo, the '?' and the two tilted sticks have no maker's symbol: their blocks
 
   assets/pad_prompts.bin   "IFPADIC1", u32 n, n x {u32 w, h, fmt 0x88, nb (level 0), csum, levels, chain (bytes of all levels);
                            original level 0; Xbox chain; Nintendo chain}            DXT5, stored bottom-up like the game's
-  assets/pad_icons_ui.bin  "IFUIPAD1", u32 w, h, 2, Xbox RGBA8, Nintendo RGBA8      the icon font, upright, for the overlay
-  assets/prompts_hd.bin    "IFPADHD1", u32 n, n x {u32 w, h, fmt 0x88, nb, csum of the original; u32 w, h, levels, chain of the new one; original
-                           level 0; PlayStation, Xbox, Nintendo chains}: all prompts drawn again at HUD_K / FONT_K times the size (the
+  assets/pad_icons_ui.bin  "IFUIPAD2", u32 w, h, 7, one RGBA8 picture for each of MODELS      the icon font, upright, for the overlay
+  assets/prompts_hd.bin    "IFPADHD2", u32 n, u32 7, n x {u32 w, h, fmt 0x88, nb, csum of the original; u32 w, h, levels, chain of the new one;
+                           original level 0; a chain for each of MODELS}: all prompts drawn again at HUD_K / FONT_K times the size (the
                            game's are 32x16 and 32x32 texels: a blur at 1440p)
+MODELS, in this order everywhere (g_pad_model, cellPad.c): DualShock 3, DualShock 4, DualSense, Xbox 360, Xbox One, Xbox Series, Switch Pro.
 All hold game texture data: they stay in assets/ (git-ignored).
 
 usage: python make_pad_prompts.py [--game <folder with PS3_GAME>] [--out <assets folder>] [--preview <folder>]     (about 20 s)
@@ -256,6 +257,55 @@ def ps_dpad(w, h, hot):
     return c
 
 
+# ---------------------------------------------------------------- what the other models have of their own
+PS5_MARK = (226, 230, 238)                                                   # the DualSense's symbols have no colour
+X360 = {'A': (72, 168, 60), 'B': (204, 44, 44), 'X': (46, 96, 204), 'Y': (232, 172, 24)}
+
+
+def gloss_button(L, w, h, cx, cy, r, letter, col, line=1.6):
+    """Xbox 360: a coloured glass ball with the letter inside"""
+    c = Cell(w, h); rr = np.sqrt((c.x - cx) ** 2 + (c.y - cy) ** 2); rr, yy = np.broadcast_arrays(rr, c.y); k = r / 21.0
+    c.put(edge(rr - r), LINE); t = np.clip((yy - cy + r) / (2 * r), 0, 1)
+    c.put(edge(rr - r + line), mix([v * 0.62 for v in col], [min(255, v * 1.18 + 14) for v in col], t))
+    c.put(edge(rr - r + line) * np.clip((rr - r * 0.62) / (r * 0.38), 0, 1) * 0.45, [v * 0.34 for v in col])      # darker towards the rim
+    m = L.mask(c, letter, cx, cy + 0.4 * k, r * 1.16, 0.42 * k); c.put(shadow(m, 0.7 * k, 0.9 * k) * 0.55, [v * 0.22 for v in col]); c.put(m, (250, 250, 250))
+    hi = np.sqrt(((c.x - cx) / (r * 0.70)) ** 2 + ((c.y - cy + r * 0.46) / (r * 0.38)) ** 2) - 1
+    c.put(np.clip(-hi * 2.2, 0, 1) * np.clip(1 - (yy - cy + r) / (r * 0.95), 0, 1) * 0.62, (255, 255, 255)); return c
+
+
+def ps_plain(w, h, cx, cy, r, what, line=1.6):
+    """DualSense: the symbol without colour"""
+    c = Cell(w, h); round_button(c, cx, cy, r, line); c.put(ps_mark(c, what, cx, cy, r * 0.60, 1.30 * r / 21), PS5_MARK); return c
+
+
+def word_button(L, w, h, what):
+    """DualShock 4: OPTIONS / SHARE over a small upright key"""
+    c = Cell(w, h); cx = w / 2; solid(c, rbox(c, cx - 6.6, 21.0, cx + 6.6, 49.4, 6.4), 21.0, 49.4, PLATE, PLATE_HI, PLATE_LO)
+    m = L.mask(c, what, cx, 10.6, 14.2, 0.14, maxw=58.0, track=1); c.put(shadow(m, 0.6, 0.8) * 0.45, LINE); c.put(m, WHITE); return c
+
+
+def mark_button(w, h, what):
+    """DualSense: three lines (Options) or three rays (Create) over a small upright key"""
+    c = Cell(w, h); cx = w / 2; solid(c, rbox(c, cx - 6.6, 23.0, cx + 6.6, 50.0, 6.4), 23.0, 50.0, PLATE, PLATE_HI, PLATE_LO)
+    if what == 'options': d = np.minimum.reduce([np.broadcast_to(seg(c, cx - 8.6, y, cx + 8.6, y), c.a.shape) for y in (5.2, 10.6, 16.0)]) - 1.35
+    else: d = np.minimum.reduce([np.broadcast_to(seg(c, *q), c.a.shape) for q in ((cx, 3.6, cx, 15.0), (cx - 9.4, 6.4, cx - 5.6, 15.6), (cx + 9.4, 6.4, cx + 5.6, 15.6))]) - 1.45
+    m = edge(d); c.put(grown(m, 0.8) * 0.45, LINE); c.put(m, WHITE); return c
+
+
+def arrow_button(w, h, left):
+    """Xbox 360: BACK and START, a small round key with an arrow"""
+    c = Cell(w, h); cx, cy = w / 2, h / 2; round_button(c, cx, cy, 19.5); u, v = np.broadcast_arrays((c.x - cx) * (-1 if left else 1), np.abs(c.y - cy))
+    c.put(edge(np.maximum(-(u + 6.2), v * 0.80 + u * 0.60 - 5.6)), WHITE); return c
+
+
+def dish_dpad(w, h, hot, silver):
+    """Xbox 360 and Series: the cross stands in a round dish"""
+    c = Cell(w, h); cx = cy = 25.8; rr = np.broadcast_to(np.sqrt((c.x - cx) ** 2 + (c.y - cy) ** 2), c.a.shape); t = np.broadcast_to(np.clip((c.y - cy + 24) / 48, 0, 1), c.a.shape)
+    a, b = ((168, 172, 178), (104, 108, 114)) if silver else ((30, 32, 36), (62, 66, 72))
+    c.put(edge(rr - 24.2), LINE); c.put(edge(rr - 22.8), mix(a, b, t)); c.put(edge(np.abs(rr - 22.0) - 0.7) * 0.5, (206, 210, 216) if silver else (128, 134, 142))
+    k = dpad(w, h, hot); m = k.a; c.rgb = c.rgb * (1 - m[..., None]) + k.rgb; c.a = c.a + m * (1 - c.a); return c
+
+
 # ---------------------------------------------------------------- the icon font: cell (x, y upright, w, h) of each code
 CELLS = {0xF080: (61, 162, 52, 52), 0xF081: (114, 162, 52, 52), 0xF082: (167, 162, 52, 52), 0xF083: (220, 162, 52, 52), 0xF084: (408, 0, 60, 52),
          0xF085: (0, 109, 60, 52), 0xF086: (61, 109, 60, 52), 0xF087: (122, 109, 60, 52), 0xF088: (183, 109, 60, 52), 0xF089: (244, 109, 60, 52),
@@ -264,14 +314,30 @@ CELLS = {0xF080: (61, 162, 52, 52), 0xF081: (114, 162, 52, 52), 0xF082: (167, 16
 FAMILIES = ({'name': 'xbox', 'col': XBOX, 'face': 'BXYA', 'sh': ('LB', 'LT', 'RB', 'RT'), 'st': 'menu', 'se': 'view', 'press': ('LS', 'RS', False)},
             {'name': 'nintendo', 'col': NINT, 'face': 'AYXB', 'sh': ('L', 'ZL', 'R', 'ZR'), 'st': 'plus', 'se': 'minus', 'press': ('L', 'R', True)})
                                                                              # 'face': circle, square, triangle, cross
-PS = {'name': 'playstation', 'face': ('circle', 'square', 'triangle', 'cross'), 'sh': ('L1', 'L2', 'R1', 'R2'), 'press': ('L3', 'R3', False)}
+PS = {'name': 'playstation', 'model': 'ds3', 'face': ('circle', 'square', 'triangle', 'cross'), 'sh': ('L1', 'L2', 'R1', 'R2'), 'press': ('L3', 'R3', False)}
+
+MODELS = (PS, dict(PS, model='ds4'), dict(PS, model='ds5'), dict(FAMILIES[0], model='x360'), dict(FAMILIES[0], model='xone'), dict(FAMILIES[0], model='xseries'), dict(FAMILIES[1], model='switch'))
+
+
+def own_piece(L, w, h, code, fam):
+    """the cells in which a model differs from its family, else None"""
+    m = fam.get('model')
+    if m == 'ds4' and code in (0xF088, 0xF089): return word_button(L, w, h, 'OPTIONS' if code == 0xF088 else 'SHARE')
+    if m == 'ds5' and code in (0xF088, 0xF089): return mark_button(w, h, 'options' if code == 0xF088 else 'create')
+    if m == 'ds5' and code <= 0xF083: return ps_plain(w, h, 26, 26, 21.0, fam['face'][code - 0xF080])
+    if m == 'x360' and code <= 0xF083: ch = fam['face'][code - 0xF080]; return gloss_button(L, w, h, 26, 26, 21.0, ch, X360[ch])
+    if m == 'x360' and code in (0xF088, 0xF089): return arrow_button(w, h, code == 0xF089)
+    if m in ('x360', 'xseries') and code >= 0xF090: return dish_dpad(w, h, {0xF090: '', 0xF091: 'right', 0xF092: 'up', 0xF093: 'left', 0xF094: 'down'}[code], m == 'x360')
+    return None
 
 
 def icon_font(L, orig, fam, k=1):
     """k > 1: at k times the size; what is not drawn here (logo, tilted sticks, '?') is the original, enlarged"""
-    out = orig.copy() if k == 1 else enlarge(orig, k); plate = (3.4, 7.4, 56.6, 43.0); ps = fam is PS
+    out = orig.copy() if k == 1 else enlarge(orig, k); plate = (3.4, 7.4, 56.6, 43.0); ps = fam['name'] == 'playstation'
     for code, (x, y, w, h) in CELLS.items():
-        if ps and code <= 0xF083: c = ps_button(w, h, 26, 26, 21.0, fam['face'][code - 0xF080])
+        c = own_piece(L, w, h, code, fam)
+        if c is not None: pass
+        elif ps and code <= 0xF083: c = ps_button(w, h, 26, 26, 21.0, fam['face'][code - 0xF080])
         elif ps and code <= 0xF087: c = ps_shoulder(L, w, h, plate, fam['sh'][code - 0xF084])
         elif ps and code in (0xF088, 0xF089): c = ps_small(L, w, h, 'START' if code == 0xF088 else 'SELECT')
         elif ps and code >= 0xF090: c = ps_dpad(w, h, {0xF090: '', 0xF091: 'right', 0xF092: 'up', 0xF093: 'left', 0xF094: 'down'}[code])
@@ -301,14 +367,16 @@ HUD = [(104863, 'button', 0), (109235, 'button', 1), (112262, 'button', 2), (114
 def hud_cell(L, orig, kind, i, fam):
     h, w = orig.shape[:2]; ys, xs = np.nonzero(orig[..., 3] > 128); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    if fam is PS:
+    m = fam.get('model')
+    if fam['name'] == 'playstation':
         dark = ((24, 34, 46), (92, 108, 124), (52, 64, 78)); what = fam['face'][i] if kind != 'label' else ''
         if kind == 'label': return ps_shoulder(L, w, h, (x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2), fam['sh'][i], 0.42, 6.6, dark)
-        if kind == 'button': return ps_button(w, h, cx, cy, min(x1 - x0, y1 - y0) / 2, what, 1.0)
-        c = Cell(w, h); r = {'circle': 11.3, 'square': 12.2, 'triangle': 10.6, 'cross': 9.4}[what]; m = ps_mark(c, what, cx, cy + (1.4 if what == 'triangle' else 0), r, 0.98)
-        c.put(grown(m, 0.5) * 0.35, LINE); c.put(m, PS_BARE[what]); return c
+        if kind == 'button': return (ps_plain if m == 'ds5' else ps_button)(w, h, cx, cy, min(x1 - x0, y1 - y0) / 2, what, 1.0)
+        c = Cell(w, h); r = {'circle': 11.3, 'square': 12.2, 'triangle': 10.6, 'cross': 9.4}[what]; k = ps_mark(c, what, cx, cy + (1.4 if what == 'triangle' else 0), r, 0.98)
+        c.put(grown(k, 0.5) * (0.6 if m == 'ds5' else 0.35), LINE); c.put(k, PS5_MARK if m == 'ds5' else PS_BARE[what]); return c
     if kind == 'label': return shoulder(L, w, h, (x0 - 0.2, y0 + (0.4 if fam['sh'][i][0] == 'Z' or fam['sh'][i][-1] == 'T' else 0), x1 + 0.2, y1 + 0.2), fam['sh'][i], 0.42, 7.6, ((24, 34, 46), (92, 108, 124), (52, 66, 80)))
     ch = fam['face'][i]
+    if kind == 'button' and m == 'x360': return gloss_button(L, w, h, cx, cy, min(x1 - x0, y1 - y0) / 2, ch, X360[ch], 1.0)
     if kind == 'button': return face_button(L, w, h, cx, cy, min(x1 - x0, y1 - y0) / 2, ch, fam['col'][ch], 1.0)
     return symbol(L, w, h, 16, 16, 20.5, ch, fam['col'][ch], fam['name'] == 'nintendo')
 
@@ -365,7 +433,7 @@ def write_hd(L, a, font, hud):
     """font: (w, h, raw, orig); hud: list of (w, h, raw, orig, kind, index)"""
     global S
     S, old = 16, S; tex = []; view = []
-    w, h, raw, orig = font; fams = (PS,) + FAMILIES
+    w, h, raw, orig = font; fams = MODELS
     imgs = [icon_font(L, orig, f, FONT_K) for f in fams]; view.append(imgs)
     tex.append((w, h, raw, w * FONT_K, h * FONT_K, 1, [bc3(i) for i in imgs]))
     for w, h, raw, orig, kind, i in hud:
@@ -378,14 +446,15 @@ def write_hd(L, a, font, hud):
                 b += bc3(im); mw, mh = max(1, mw // 2), max(1, mh // 2)
             chains.append(b)
         tex.append((w, h, raw, w * HUD_K, h * HUD_K, n, chains)); view.append(v)
-    S = old; blob = b'IFPADHD1' + struct.pack('<I', len(tex))
+    S = old; blob = b'IFPADHD2' + struct.pack('<2I', len(tex), len(MODELS))
     for w, h, raw, hw, hh, n, ch in tex: blob += struct.pack('<9I', w, h, 0x88, len(raw), tex_csum(raw, len(raw)), hw, hh, n, len(ch[0])) + raw + b''.join(ch)
     with open(os.path.join(a.out, 'prompts_hd.bin'), 'wb') as f: f.write(blob)
     print('wrote prompts_hd.bin, %d bytes' % len(blob))
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)
         def on(img, bg): t = Image.fromarray(img); c = Image.new('RGB', t.size, bg); c.paste(t, (0, 0), t); return c
-        on(view[0][0], (150, 150, 150)).save(os.path.join(a.preview, 'hd_font_playstation.png')); c = Image.new('RGB', (264 * len(view[1:]), 264 * 4), (74, 92, 120))
+        for m, v in zip(MODELS, view[0]): on(v, (150, 150, 150)).save(os.path.join(a.preview, 'hd_font_%s.png' % m['model']))
+        c = Image.new('RGB', (264 * len(view[1:]), 264 * (1 + len(MODELS))), (74, 92, 120))
         for x, (v, hd) in enumerate(zip(view[1:], hud)):
             c.paste(on(hd[3], (74, 92, 120)).resize((hd[0] * HUD_K, hd[1] * HUD_K), Image.BILINEAR), (x * 264, 0))
             for y, im in enumerate(v): c.paste(on(im, (74, 92, 120)), (x * 264, 264 * (y + 1)))
@@ -400,7 +469,7 @@ def main():
     L = Letters(a.out); tex = []; shots = []
     d = arc.read(arc.names.index('/lang_english.xpp'))
     w, h, mips, off = find_tex(d, struct.unpack('>I', d[0x28:0x2C])[0], 120625, ((512, 256),)); raw = d[off:off + w * h]; orig = dxt5_decode(raw, w, h)[::-1]
-    fonts = [icon_font(L, orig, f) for f in FAMILIES]; hd_font = (w, h, raw, orig); hd_hud = []
+    orig0 = orig; fonts = [icon_font(L, orig, f) for f in FAMILIES]; hd_font = (w, h, raw, orig); hd_hud = []
     tex.append((w, h, raw, 1, [encode(i, orig, raw) for i in fonts])); shots.append((orig, None))
     d = arc.read(arc.names.index('/core.xpp')); base = struct.unpack('>I', d[0x28:0x2C])[0]
     for oid, kind, i in HUD:
@@ -414,7 +483,7 @@ def main():
     for w, h, raw, mips, ch in tex:
         blob += struct.pack('<7I', w, h, 0x88, len(raw), tex_csum(raw, len(raw)), mips, len(ch[0])) + raw + ch[0] + ch[1]
     os.makedirs(a.out, exist_ok=True)
-    for n, b in (('pad_prompts.bin', blob), ('pad_icons_ui.bin', b'IFUIPAD1' + struct.pack('<3I', 512, 256, 2) + fonts[0].tobytes() + fonts[1].tobytes())):
+    for n, b in (('pad_prompts.bin', blob), ('pad_icons_ui.bin', b'IFUIPAD2' + struct.pack('<3I', 512, 256, len(MODELS)) + b''.join(icon_font(L, orig0, m).tobytes() for m in MODELS))):
         with open(os.path.join(a.out, n), 'wb') as f: f.write(b)
         print('wrote %s, %d bytes' % (os.path.normpath(os.path.join(a.out, n)), len(b)))
     write_hd(L, a, hd_font, hd_hud)

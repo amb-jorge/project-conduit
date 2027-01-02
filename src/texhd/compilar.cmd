@@ -25,6 +25,8 @@ set "LIB=%MSVC%\lib\x64;%SDK%\ucrt\x64;%SDK%\um\x64"
 set "CL=-fms-compatibility-version=19.44 %CL%"
 :ready
 set "PATH=%VSBT%\VC\Tools\Llvm\x64\bin;%PATH%"
-clang-cl /nologo /O2 /EHsc /std:c++17 /arch:AVX2 /fp:fast /MD -Wno-everything "%~dp0texhd.cpp" /Fo"%DIR%\" /Fe"%OUT%" ole32.lib windowscodecs.lib uuid.lib || exit /b 1
+rem TEXHD_ARCH: setup.ps1 leaves it blank on a processor without AVX2
+if not defined TEXHD_ARCH set "TEXHD_ARCH=/arch:AVX2"
+clang-cl /nologo /O2 /EHsc /std:c++17 %TEXHD_ARCH% /fp:fast /MD -Wno-everything "%~dp0texhd.cpp" /Fo"%DIR%\" /Fe"%OUT%" ole32.lib windowscodecs.lib uuid.lib || exit /b 1
 del "%DIR%texhd.obj" >nul 2>&1
 exit /b 0

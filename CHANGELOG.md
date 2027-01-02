@@ -1,5 +1,23 @@
 # Changes
 
+## 0.3.6 (2 January 2027)
+
+**Much better performance**, with many cores or with few.
+
+**Smoother.** The slowest moments, the ones you feel while playing, improved the most. Fewer hitches when new parts of the city come into view and in scenes full of smoke and fire.
+
+**Weaker PCs.** It runs well with few processor cores too. With only two, earlier versions could freeze.
+
+**AVX2 is no longer needed**, and neither is AVX or AVX-512. A 64-bit processor with SSE4.1 is enough (Intel since 2008, AMD since 2011). Setup sees which one you have and builds the right version by
+itself. With AVX2 it is still faster. We could only try this by hiding AVX2 from our own processor: if yours does not have it, tell us how it goes.
+
+**More stable**, above all with few cores, and saved games are written more safely.
+
+**New options**, all in the launcher and most of them in the game: lower latency, a sharp HUD with upscaling, shadow distance, more of the city in full detail, frame limits up to 240, dead zones and
+camera acceleration, button icons for seven controllers, and starting without the logo films. Loading and saving show which save it is and let you choose another.
+
+**To update**: the launcher does it (*Extras > Updates*), or run the new installer on the same folder. The engine is compiled again, 5 to 45 minutes.
+
 ## 0.3.5 (30 December 2026)
 
 **New: the launcher makes the HD textures.** *Extras > HD Textures > Start* takes the textures out of your own game and enlarges them four times on each side with your

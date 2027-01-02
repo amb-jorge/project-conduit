@@ -19,7 +19,12 @@ Each line is `NAME=value`. The names are environment variables of the engine; an
 | Upscaling and its Quality | `UPSCALER` | `off`; `dlaa`, `dlss_quality`, `dlss_balanced`, `dlss_performance`; `xess_…` and `fsr_…` with `native`, `quality`, `balanced`, `performance` |
 | DLSS Model (only with DLSS) | `DLSS_PRESET` | `0` best picture, `E` faster (171 instead of 160 fps on an RTX 3070 at the bridge; an older model, may leave more traces behind moving things) |
 | Frame Generation and Multiply by | `FSR_FG` | `0` off, `1` FSR 2x, `2` XeSS 2x, `3` `4` XeSS 3x 4x (Intel Arc), `5` `6` `7` DLSS 2x 3x 4x (needs MFG-Unlocker) |
-| Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, or 30 to 144 |
+| Frame Rate Limit | `UI_FPS_CAP` | `0` = the monitor's rate, or 30 to 240 |
+| Low Latency | `LOW_LATENCY` | `0` off, `1` on (any card), `2` with NVIDIA Reflex, `3` Reflex + Boost |
+| Buffering | `PRESENT_BUFFERS` | `3` triple, `2` double |
+| Sharp HUD (only with upscaling) | `HUD_NATIVE` | `0`, `1`: health, map and text at the size of the screen |
+| Map Symbols | `MAP_ICONS` | `1` drawn again and sharp, `0` the game's |
+| Skip Intro Logos | `SKIP_INTRO` | `0`, `1` |
 | Display Mode | `FULLSCREEN` | `1`, `0`; F11 while playing |
 | Screen Refresh Rate | `SCREEN_HZ` | `0` as in Windows, `max` the highest, only while the game runs |
 | VSync | `PRESENT_VSYNC` | `1`, `0`; always off with frame generation |
@@ -53,6 +58,7 @@ A choice that the card does not have, from a file of another PC for example, is 
 | PS3 Haze and Blur | `PS3_SOFT` | `0` Original, `1` Less, `2` None |
 | Textures | `TEX_HD` | `0` Original, `1` HD, `2` Remaster; only with the [packs](TEXTURES.md) |
 | Sharpness | `OUT_SHARP` | `0` to `1` |
+| Shadow Distance | `SHADOW_DIST` | `1` PS3 (30 m), `1.5`, `2`, `3`: the near ones get a little coarser, so best with *Soft* or *Ultra* |
 | Shadows | `SHADOWS` | `1`, `0` |
 | Texture Filtering | `TEX_ANISO` | `-1` as the game, `0` bilinear, `4`, `8`, `16` |
 | Mipmaps | `TEX_MIPS` | `1`, `0` |
@@ -60,6 +66,8 @@ A choice that the card does not have, from a file of another PC for example, is 
 | Far Detail | `LOD_LIGHT` | `0` Original, `1` Lighter Shadows, `2` Light, `3` Lighter: distant things take their plain form earlier, for more fps. Changes at once |
 | People and Traffic | `CROWD` | `0` Original, `1` Fewer (60 %), `2` Few (35 %). Changes at once |
 | Distance Blur | `DEPTH_BLUR` | `1` as the game, `2` moderate, `0` off |
+| City Blocks in Full | `CITY_BLOCKS` | `8` PS3, `10`, `12`, `16`: how many blocks around you are the real ones; costs fps. Changes at once |
+| Parkour Grab Search | `JUMP_HZ` | `0` every frame, `120`, `90`, `60`, `30` times a second: less work while Cole is in the air |
 | Parked Cars | `CAR_PARK_SCALE` | `1` PS3, `1.5`, `2`, `3` |
 
 | Look | `LOOK` | `LIGHTS` | `MODERN` | `MATERIALS` | `SHADOW_HD` | `PS3_SOFT` | `TEX_HD` |
@@ -75,10 +83,12 @@ A choice that the card does not have, from a file of another PC for example, is 
 |---|---|---|
 | Vibration | `PAD_RUMBLE` | `1`, `0` |
 | Stick Deadzone | `PAD_DEADZONE` | per cent, `10` |
+| Move Stick and Camera Stick Dead Zone | `PAD_DZ_LEFT`, `PAD_DZ_RIGHT` | the game's own, per cent: `35` PS3, `0` to `50` |
+| Camera Acceleration | `PAD_CAM_ACCEL` | `100` PS3, `50`, `25`, `0` off |
 | Motion Sensors | `PAD_MOTION` | `1`, `0` (then the left stick steers the Lightning Storm) |
 | Light Bar | `PAD_LIGHTBAR` | `karma`, a colour as `RRGGBB`, `off` |
 | Touchpad | `PAD_TOUCHPAD` | `1` = SELECT (map), `0` |
-| Button Prompts | `KBM_GLYPHS` | `1` those of what you are using, `0` controller, `2` keyboard and mouse |
+| Button Prompts | `KBM_GLYPHS` | `1` those of what you are using, `0` controller, `2` keyboard and mouse, or always those of `3` DualShock 3, `6` DualShock 4, `7` DualSense, `8` Xbox 360, `4` Xbox One, `9` Xbox Series, `5` Switch Pro |
 | Mouse Speed, Invert Mouse | `PAD_MOUSE_SPEED`, `PAD_MOUSE_INVERT_Y` | larger = slower; `0` turns the mouse off in the game (also *Controller > Mouse in Game*) |
 | In-game Trainer (F10) | `TRAINER` | `1`, `0` |
 

@@ -24,8 +24,8 @@ switch ($Cmd) {
     $vars = [ordered]@{}
     foreach ($l in (& $Py "$PSScriptRoot\launch_env.py")) { $k, $v = $l -split "=", 2; $vars[$k] = $v }
     $vars["PS3_HDD0_ROOT"] = $Hdd0; $vars["PS3_DEV_FLASH"] = $Flash; $vars["PS3_VFS_ROOT"] = $Game
-    $vars["SAVEDATA_ROOT"] = $save; $vars["PS3_LANG"] = "english"; $vars["LOG_ASYNC"] = "0"; $vars["PS3_TELEM"] = "1"; $vars["PAD_KBM"] = "0"
-    $vars["SETTINGS_INI"] = "0"; $vars["PAD_FILE"] = $pad; $vars["MEMCMD"] = $mc; $vars["VBLANK_HZ"] = "240"; $vars["LOD_CLASS_SCALE"] = "1"; $vars["RES_SCALE"] = "1"
+    $vars["SAVEDATA_ROOT"] = $save; $vars["PS3_LANG"] = "english"; $vars["LOG_ASYNC"] = "1"; $vars["PS3_TELEM"] = "1"; $vars["PAD_KBM"] = "0"
+    $vars["SETTINGS_INI"] = "0"; $vars["SAVE_PICK"] = "0"; $vars["PAD_FILE"] = $pad; $vars["MEMCMD"] = $mc; $vars["VBLANK_HZ"] = "240"; $vars["LOD_CLASS_SCALE"] = "1"; $vars["RES_SCALE"] = "1"
     if ($Keys) { $vars["PAD_SCRIPT"] = $Keys }
     foreach ($kv in ($Extra -split ";")) { if ($kv -match "^(\w+)=(.*)$") { $vars[$Matches[1]] = $Matches[2] } }
     foreach ($k in $vars.Keys) { $v = $vars[$k]; if ($v -eq "-") { $v = $null }; [Environment]::SetEnvironmentVariable($k, $v) }

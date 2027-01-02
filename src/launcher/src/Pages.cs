@@ -276,8 +276,10 @@ namespace Launcher
                     Rows.Add(Opt("shape", "ASPECT", "auto", new[] { "auto", "16:9", "16:10" }, new[] { "shape.auto", "16:9", "16:10" }));
                     int now = Native.RefreshRate(), max = Native.MaxRefresh();      // SCREEN_HZ (main.cpp): the screen's highest rate only while the game runs
                     if (max > now + 1 || Cfg.Get("SCREEN_HZ", "0") != "0") Rows.Add(Opt("hz", "SCREEN_HZ", "0", new[] { "0", "max" }, new[] { now + " Hz (Windows)", max + " Hz" }, () => L.F("hz.d", now, max)));
-                    Rows.Add(Opt("fps", "UI_FPS_CAP", "0", new[] { "0", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, new[] { "fps.mon", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, () => L.F("fps.d", Native.RefreshRate())));
+                    Rows.Add(Opt("fps", "UI_FPS_CAP", "0", new[] { "0", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, new[] { "fps.mon", "240", "200", "180", "165", "144", "120", "90", "72", "60", "50", "48", "45", "40", "30" }, () => L.F("fps.d", Native.RefreshRate())));
                     Rows.Add(Opt("vsync", "PRESENT_VSYNC", "1", new[] { "0", "1" }, new[] { "off.f", "on.f" }));
+                    Rows.Add(Host.HasDlss ? Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1", "2", "3" }, new[] { "off", "on", "lat.2", "lat.3" }) : Opt("lat", "LOW_LATENCY", "0", new[] { "0", "1" }, new[] { "off", "on" }));
+                    Rows.Add(Opt("bufs", "PRESENT_BUFFERS", "3", new[] { "3", "2" }, new[] { "bufs.3", "bufs.2" }));
                     break;
                 case Graphics:
                     Rows.Add(LookRow()); if (St.Tex.Can && Cfg.P.TexPacks == 0) Rows.Add(new Row(L.S("tx.row"), () => L.S("tx.row.d"), () => St.Push(new TexPage()))); if (LookNow() == LookSets.Length) {
@@ -291,6 +293,7 @@ namespace Launcher
                     Rows.Add(Opt("shadows", "SHADOWS", "1", onoff, new[] { "on.fp", "off.fp" }));
                     Rows.Add(Opt("aniso", "TEX_ANISO", "-1", new[] { "-1", "0", "4", "8", "16" }, new[] { "aniso.game", "aniso.bi", "4x", "8x", "16x" }));
                     Rows.Add(Opt("mips", "TEX_MIPS", "1", onoff, new[] { "on.mp", "off.mp" }));
+                    Rows.Add(Opt("mapic", "MAP_ICONS", "1", onoff, new[] { "mapic.1", "look.0" }));
                     Rows.Add(Opt("blur", "DEPTH_BLUR", "1", new[] { "1", "2", "0" }, new[] { "blur.game", "blur.mod", "off.f" }));
                     break;
                 case Upscaling:
@@ -298,6 +301,7 @@ namespace Launcher
                     Rows.Add(Pick("upsc", UpNow, d => { int was = UpNow(), t = Next(new[] { true, Host.HasDlss, Host.HasXess, Host.HasFsr }, was, d); int q = was == 0 ? 1 : Quality(); SetUp(t, q); }, () => L.S("maker." + UpNow()), () => (UpNow() == 0 ? null : Needs(Makers[UpNow()])) ?? UpText()));
                     if (UpNow() != 0) Rows.Add(Pick("upq", UpNow, d => SetUp(UpNow(), (Quality() + d + 4) % 4), () => L.S(UpNow() == 1 && Quality() == 0 ? "upq.dlaa" : "upq." + Quality()), () => L.S("upq.d")));
                     if (UpNow() == 1) Rows.Add(Opt("dlssm", "DLSS_PRESET", "0", new[] { "0", "E" }, new[] { "dlssm.best", "dlssm.fast" }));
+                    if (UpNow() != 0) Rows.Add(Opt("hudn", "HUD_NATIVE", "0", new[] { "0", "1" }, new[] { "off", "on" }));
                     Rows.Add(Pick("fgen", FgNow, d => { int t = Next(new[] { true, NvFrames, Host.HasXess, Host.HasFsr }, FgNow(), d); Cfg.Set("FSR_FG", t == 0 ? "0" : Rates(t)[0], "0"); }, () => FgNow() == 1 ? "NVIDIA DLSS (mod)" : L.S(FgNow() == 0 ? "off.f" : "maker." + FgNow()), FgText));
                     if (FgNow() != 0 && Rates(FgNow()).Length > 1) Rows.Add(Pick("fgx", FgNow, d => { var r = Rates(FgNow()); Cfg.Set("FSR_FG", r[(Math.Max(0, Array.IndexOf(r, Cfg.Get("FSR_FG", "0"))) + d + r.Length) % r.Length], "0"); }, () => 2 + Math.Max(0, Array.IndexOf(Rates(FgNow()), Cfg.Get("FSR_FG", "0"))) + "x", () => L.S("fgx.d")));
                     Rows.Add(Opt("sharp", "OUT_SHARP", "0.35", new[] { "0", "0.2", "0.35", "0.6", "1" }, new[] { "sharp.off", "sharp.low", "sharp.def", "sharp.high", "sharp.max" }));
@@ -305,16 +309,20 @@ namespace Launcher
                 case World:
                     Rows.Add(Opt("lod", "LOD_CLASS_SCALE", "1", new[] { "1", "1.5", "2", "10" }, new[] { "lod.ps3", "x15", "2x", "lod.max" }));
                     Rows.Add(Opt("far", "LOD_LIGHT", "0", new[] { "0", "1", "2", "3" }, new[] { "look.0", "far.1", "far.2", "far.3" }));
+                    Rows.Add(Opt("shdist", "SHADOW_DIST", "1", new[] { "1", "1.5", "2", "3" }, new[] { "look.0", "x15", "2x", "3x" }));
+                    Rows.Add(Opt("blocks", "CITY_BLOCKS", "8", new[] { "8", "10", "12", "16" }, new[] { "blocks.8", "10", "12", "16" }));
                     Rows.Add(Opt("crowd", "CROWD", "0", new[] { "0", "1", "2" }, new[] { "look.0", "crowd.1", "crowd.2" }));
                     Rows.Add(Opt("cars", "CAR_PARK_SCALE", "1", new[] { "1", "1.5", "2", "3" }, new[] { "lod.ps3", "x15", "2x", "3x" }));
                     break;
                 case Keys:
                     Rows.Add(Opt("x.mouse", "PAD_MOUSE_SPEED", "450", new[] { "0", "900", "650", "450", "325", "225" }, new[] { "off", "x.slow", "2", "3", "4", "x.fast" }));
                     Rows.Add(Opt("x.inv", "PAD_MOUSE_INVERT_Y", "0", new[] { "0", "1" }, new[] { "no", "yes" }));
-                    Rows.Add(Opt("x.glyphs", "KBM_GLYPHS", "1", new[] { "1", "0", "2" }, new[] { "x.auto", "x.pad", "x.kbm" }));
+                    Rows.Add(Opt("x.glyphs", "KBM_GLYPHS", "1", new[] { "1", "0", "3", "6", "7", "8", "4", "9", "5", "2" }, new[] { "x.auto", "x.pad", "DualShock 3", "DualShock 4", "DualSense", "Xbox 360", "Xbox One", "Xbox Series", "Switch Pro", "x.kbm" }));
                     break;
                 case Tongue:
                     var langs = Cfg.P.Languages();      // only what this disc has
+                    Rows.Add(Opt("grab", "JUMP_HZ", "0", new[] { "0", "120", "90", "60", "30" }, new[] { "grab.0", "120/s", "90/s", "60/s", "30/s" }));
+                    Rows.Add(Opt("intro", "SKIP_INTRO", "0", new[] { "0", "1" }, new[] { "off", "on" }));
                     Rows.Add(Opt("lang", "PS3_LANG", "english", langs.ToArray(), langs.Select(x => "l." + x).ToArray(), () => { string v = Cfg.Get("PS3_LANG", "english"); return L.S(langs.Contains(v) && !Cfg.P.Spoken(v) ? "lang.text" : "lang.d"); }));
                     Rows.Add(new Row(L.S("uilang"), () => L.S("uilang.d"), () => L.Lang == "pt" ? "Português" : "English", d => { L.Set(L.Lang == "pt" ? "en" : "pt"); Cfg.Note("LAUNCHER_LANG", L.Lang); Fill(); St.Refresh(); }));
                     break;
@@ -379,10 +387,12 @@ namespace Launcher
         public override bool Veil { get { return true; } }
         protected override void Build()
         {
-            X = 96; VX = 362; Y0 = 156; Step = 50; RowRight = 600; Size = 28;
-            string[] pc = { "0", "5", "10", "15", "20", "25", "30", "40" };
+            X = 96; VX = 374; Y0 = 140; Step = 44; RowRight = 600; Size = 28;
+            string[] pc = { "0", "5", "10", "15", "20", "25", "30", "40" }, gz = { "35", "0", "5", "10", "15", "20", "25", "30", "40", "50" }, gn = gz.Select(x => x == "35" ? "35% (PS3)" : x + "%").ToArray();
             Rows.Add(Opt("p.rumble", "PAD_RUMBLE", "1", new[] { "1", "0" }, new[] { "on.f", "off.f" }));
             Rows.Add(Opt("p.dead", "PAD_DEADZONE", "10", pc, pc.Select(x => x + "%").ToArray(), null, v => view.Update(St.Pad)));
+            Rows.Add(Opt("p.dzl", "PAD_DZ_LEFT", "35", gz, gn)); Rows.Add(Opt("p.dzr", "PAD_DZ_RIGHT", "35", gz, gn));
+            Rows.Add(Opt("p.acc", "PAD_CAM_ACCEL", "100", new[] { "100", "50", "25", "0" }, new[] { "look.0", "p.acc.50", "p.acc.25", "off.f" }));
             Rows.Add(Opt("p.motion", "PAD_MOTION", "1", new[] { "1", "0" }, new[] { "on.mp", "off.mp" }));
             Rows.Add(Opt("p.light", "PAD_LIGHTBAR", "karma", LightV, LightN, null, v => { Light(v); view.Update(St.Pad); }));
             Rows.Add(Opt("p.touch", "PAD_TOUCHPAD", "1", new[] { "1", "0" }, new[] { "p.touch.sel", "off.f" }));
